@@ -214,7 +214,7 @@ export const DEEPSEEK_RECORDS = [
     input: {
       tokens: '917504',
       evidence:
-        'Input capacity measured 2027-01-02: a request without an output limit has 131072 tokens of the window kept for its reply, so one of 917437 input tokens was answered (input-under) and one of 917537 was refused with 400 (input-over). It holds only for requests that name no output limit: with max_tokens 1000 the same 917537 were answered (input-over-named-output).',
+        'Input capacity measured 2027-01-02: a request without an output limit has 131072 tokens of the window kept for its reply, so one of 917437 input tokens was answered (input-under) and one of 917537 was refused with 400 (input-over). It holds only for requests that name no output limit: with max_tokens 1000 the same 917537 were answered (input-over-named-output). The 131072 are the default of the upstream, no limit of the model: without max_tokens a reply was cut there (long-reply), with max_tokens 393216 one of 149002 tokens came whole (long-reply-named-output).',
     },
     output: '393216',
     cold: '803',

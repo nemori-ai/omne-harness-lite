@@ -1137,6 +1137,21 @@
         "completion_tokens": 131072,
         "cost": "0.060847584"
       }
+    },
+    "long-reply-named-output": {
+      "measuredAt": "2027-01-02",
+      "requestSha256": "b8276f9f9735488c6b3789df98a4bc37073df751624ccf059014a177c373c2d9",
+      "responseSha256": "5b11f2e60ad171bf94544af290f87538c251d698a035863e451a7973cd58a744",
+      "status": 200,
+      "provider": "DeepInfra",
+      "requestId": "gen-1798873398-uxX79UJvdqNCqqA7or0S",
+      "finish": "stop",
+      "maxTokens": 393216,
+      "usage": {
+        "prompt_tokens": 150066,
+        "completion_tokens": 149002,
+        "cost": "0.0505803264"
+      }
     }
   },
   "coldCalibration": {

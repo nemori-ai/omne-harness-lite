@@ -25,7 +25,7 @@
           "owner": "@omne-harness/pi-ai-deepseek",
           "name": "deepseek/deepseek-v4.1-flash",
           "revision": "5",
-          "digest": "b07e03a75766dde43336d362fd76bd366e4099a28ac43cd54de77624da18b46b"
+          "digest": "d2200d56e3e1939c623448d5d9cd117541f23aea9967b0bae4f1d73a64758b84"
         },
         "provider": "openrouter",
         "model": "deepseek/deepseek-v4.1-flash",
@@ -47,7 +47,7 @@
           "owner": "@omne-harness/pi-ai-deepseek",
           "name": "deepseek/deepseek-v4.1-flash",
           "revision": "5",
-          "digest": "b07e03a75766dde43336d362fd76bd366e4099a28ac43cd54de77624da18b46b"
+          "digest": "d2200d56e3e1939c623448d5d9cd117541f23aea9967b0bae4f1d73a64758b84"
         },
         "applied": {
           "kind": "max-output-tokens",
@@ -72,7 +72,7 @@
       "owner": "@omne-harness/pi-ai-deepseek",
       "name": "deepseek/deepseek-v4.1-flash#representation",
       "revision": "5",
-      "digest": "b07e03a75766dde43336d362fd76bd366e4099a28ac43cd54de77624da18b46b"
+      "digest": "d2200d56e3e1939c623448d5d9cd117541f23aea9967b0bae4f1d73a64758b84"
     },
     "declarations": [
       {

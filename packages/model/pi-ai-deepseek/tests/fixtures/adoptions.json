@@ -1,6 +1,6 @@
 [
   {"name":"deepseek/deepseek-v4.1-flash-1017","revision":"4","digest":"83d4b8ff037af4a49a8d9321cae7e8e7a08adfc02a61e1ae7e1857a6553301af"},
-  {"name":"deepseek/deepseek-v4.1-flash","revision":"5","digest":"b07e03a75766dde43336d362fd76bd366e4099a28ac43cd54de77624da18b46b"},
+  {"name":"deepseek/deepseek-v4.1-flash","revision":"5","digest":"d2200d56e3e1939c623448d5d9cd117541f23aea9967b0bae4f1d73a64758b84"},
   {"name":"deepseek/deepseek-v4-flash-vision-exp","revision":"4","digest":"31b363a6e61d477114ff7ab39eafce8bf0cd9d1a15636108c2755c4b2460b266"},
   {"name":"deepseek/deepseek-v4-pro-0813","revision":"3","digest":"986980a89a961b17b11533e16ad877449b9495b42744babc14fa1f5b1477b74d"},
   {"name":"deepseek/deepseek-v4-flash-0731","revision":"3","digest":"f42c1a26be727e147aac3d71ef40c833383db5bf0f60e2c5ef3ed46514fea2db"},
