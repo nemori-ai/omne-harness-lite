@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { ModelResultSessions, SendAnswer } from '@omne-harness/model-tools'
+import type { LateWords, ModelResultSessions, SendAnswer } from '@omne-harness/model-tools'
 import {
   type InputId,
   type InputSourceDeclaration,
@@ -30,26 +30,49 @@ export const modelResultsSource = (component: string): InputSourceDeclaration =>
   wake: 'as-requested',
 })
 
+const NOT_ALL = 'Not all of what it gave could be put into this conversation:'
+
+type Form = Readonly<{
+  text: string
+  shown: readonly ContentBlock[]
+  rest: string | null
+  whole: boolean
+}>
+
+/** What is sent, the next only when the one before was refused as it is: all of it, its words alone, that it ended. */
+function formsOf({ text, ended, shown }: LateWords & Pick<Form, 'shown'>): readonly Form[] {
+  const words = { text, shown: [], whole: true }
+  const kept = `${NOT_ALL} the media it made is kept under the references above.`
+  const gone = `${NOT_ALL} no command reads it back.`
+  return [
+    { ...words, shown, rest: null },
+    ...(shown.length === 0 ? [] : [{ ...words, rest: kept }]),
+    ...(text === ended ? [] : [{ text: ended, shown: [], rest: gone, whole: false }]),
+  ]
+}
+
 /** The input a result is: a system reminder whose identities come from the input identity; the blocks
  * only the person sees follow its text. */
 function resultInput(
   input: InputId,
-  text: string,
-  shown: readonly ContentBlock[],
+  opening: string | null,
+  { text, shown, rest }: Form,
   wake: boolean,
 ): Ordinary {
   const id = createHash('sha256').update(`model-tools-session/1:message/${input}`).digest('hex')
+  const words = (name: string, said: string) => ({
+    kind: 'text',
+    id: `blk_${id.slice(0, 32)}${name}`,
+    visibility: { toHuman: true, toModel: true },
+    text: said,
+  })
   const message = {
     id: `msg_${id.slice(0, 40)}`,
     role: 'system_reminder',
     blocks: [
-      {
-        kind: 'text',
-        id: `blk_${id.slice(0, 32)}`,
-        visibility: { toHuman: true, toModel: true },
-        text,
-      },
+      words('', opening === null ? text : `${opening}\n\n${text}`),
       ...shown,
+      ...(rest === null ? [] : [words('/rest', rest)]),
     ],
   } as unknown as Ordinary['message']
   return {
@@ -62,35 +85,34 @@ function resultInput(
   }
 }
 
-/** The work of sessions as Models sends into it: one input per result, the same request recalled. One refused for
- * what it shows comes with its words alone, which name what was made. */
+/** The work of sessions as Models sends into it: one input per result, the same request recalled. */
 export function modelResultSessions(
   work: Pick<WorkPort, 'send'>,
   warn: (message: string) => void = () => {},
 ): ModelResultSessions {
   return {
-    async send(
-      tenant: TenantId,
-      { session, call, request, text, shown, wake },
-    ): Promise<SendAnswer> {
-      const send = (blocks: readonly ContentBlock[]) =>
-        work.send({
+    async send(tenant: TenantId, { session, call, request, wake, ...result }): Promise<SendAnswer> {
+      const refusals: string[] = []
+      const concluded = (answer: SendAnswer): SendAnswer => {
+        if (refusals.length > 0) warn(`${request}: ${[...new Set(refusals)].join('; ')}`)
+        return answer
+      }
+      for (const form of formsOf(result)) {
+        const sent = await work.send({
           tenant,
           session: session as SessionId,
           source: MODEL_RESULTS_SOURCE,
           request,
           about: call,
-          input: (id, opening) =>
-            resultInput(id, opening === null ? text : `${opening}\n\n${text}`, blocks, wake),
+          input: (id, opening) => resultInput(id, opening, form, wake),
         })
-      let sent = await send(shown)
-      if (sent.kind === 'refused' && sent.reason === 'invalid' && shown.length > 0) {
-        warn(`${request} with ${String(shown.length)} media: ${sent.detail}`)
-        sent = await send([])
+        if (sent.kind === 'arrived') return concluded(form.whole ? 'sent' : { refused: 'content' })
+        if (sent.kind !== 'refused') return 'unknown'
+        if (sent.reason !== 'invalid')
+          return { refused: sent.reason === 'denied' ? 'no-such-session' : 'archived' }
+        refusals.push(sent.detail)
       }
-      if (sent.kind === 'arrived') return 'sent'
-      if (sent.kind !== 'refused' || sent.reason === 'invalid') return 'unknown'
-      return { refused: sent.reason === 'denied' ? 'no-such-session' : 'archived' }
+      return concluded({ refused: 'content' })
     },
   }
 }
@@ -108,7 +130,7 @@ export const modelToolsSessionRow = defineRow({
     const logger = ctx.logger('model-tools-session')
     const sessions = modelResultSessions(
       workPortOf(ctx, ctx.get(MODEL_TOOLS_PRINCIPAL_KEY)),
-      message => logger.warn('the session refused a result: %s', message),
+      message => logger.warn('the session refused a result as it was: %s', message),
     )
     ctx.inject([sessionInputSourcesKey], child => {
       child[sessionInputSourcesKey].register(modelResultsSource(MODEL_TOOLS_COMPONENT))

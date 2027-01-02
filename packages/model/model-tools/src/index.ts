@@ -26,6 +26,7 @@ export {
 } from './identities.ts'
 export { courseNote, courseText, settleCourse, type AskCourse } from './course.ts'
 export { attachModels, modelsOf, type ModelsCallSource } from './port.ts'
+export type { LateWords } from './outcome.ts'
 export {
   createModelsReceiver,
   type CallWaits,
