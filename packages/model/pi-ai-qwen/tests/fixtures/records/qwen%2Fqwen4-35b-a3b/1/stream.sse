@@ -1,0 +1,140 @@
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"Count","reasoning_details":[{"type":"reasoning.text","text":"Count","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" positive integers below","reasoning_details":[{"type":"reasoning.text","text":" positive integers below","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" 100","reasoning_details":[{"type":"reasoning.text","text":" 100","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" divisible","reasoning_details":[{"type":"reasoning.text","text":" divisible","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" by 3","reasoning_details":[{"type":"reasoning.text","text":" by 3","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" or ","reasoning_details":[{"type":"reasoning.text","text":" or ","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"7 but not both","reasoning_details":[{"type":"reasoning.text","text":"7 but not both","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" (exclusive","reasoning_details":[{"type":"reasoning.text","text":" (exclusive","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" or).","reasoning_details":[{"type":"reasoning.text","text":" or).","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"\n\nDivisible","reasoning_details":[{"type":"reasoning.text","text":"\n\nDivisible","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" by 3 below","reasoning_details":[{"type":"reasoning.text","text":" by 3 below","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" 100","reasoning_details":[{"type":"reasoning.text","text":" 100","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":": floor","reasoning_details":[{"type":"reasoning.text","text":": floor","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"(9","reasoning_details":[{"type":"reasoning.text","text":"(9","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"9/","reasoning_details":[{"type":"reasoning.text","text":"9/","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"3)=","reasoning_details":[{"type":"reasoning.text","text":"3)=","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"33.\n","reasoning_details":[{"type":"reasoning.text","text":"33.\n","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"Divisible by ","reasoning_details":[{"type":"reasoning.text","text":"Divisible by ","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"7: floor","reasoning_details":[{"type":"reasoning.text","text":"7: floor","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"(99/","reasoning_details":[{"type":"reasoning.text","text":"(99/","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"7)=1","reasoning_details":[{"type":"reasoning.text","text":"7)=1","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"4.\nDiv","reasoning_details":[{"type":"reasoning.text","text":"4.\nDiv","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"isible by 2","reasoning_details":[{"type":"reasoning.text","text":"isible by 2","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"1: floor","reasoning_details":[{"type":"reasoning.text","text":"1: floor","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"(9","reasoning_details":[{"type":"reasoning.text","text":"(9","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"9/","reasoning_details":[{"type":"reasoning.text","text":"9/","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"21)=","reasoning_details":[{"type":"reasoning.text","text":"21)=","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"4.","reasoning_details":[{"type":"reasoning.text","text":"4.","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"\nSym","reasoning_details":[{"type":"reasoning.text","text":"\nSym","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"metric difference","reasoning_details":[{"type":"reasoning.text","text":"metric difference","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":": 3","reasoning_details":[{"type":"reasoning.text","text":": 3","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"3+","reasoning_details":[{"type":"reasoning.text","text":"3+","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"14-","reasoning_details":[{"type":"reasoning.text","text":"14-","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"2*4","reasoning_details":[{"type":"reasoning.text","text":"2*4","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" = 3","reasoning_details":[{"type":"reasoning.text","text":" = 3","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"9.","reasoning_details":[{"type":"reasoning.text","text":"9.","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" Odd.\n\nSo","reasoning_details":[{"type":"reasoning.text","text":" Odd.\n\nSo","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" Lima","reasoning_details":[{"type":"reasoning.text","text":" Lima","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":".\n\n","reasoning_details":[{"type":"reasoning.text","text":".\n\n","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"Count","reasoning_details":[{"type":"reasoning.text","text":"Count","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" is","reasoning_details":[{"type":"reasoning.text","text":" is","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" odd → Lima","reasoning_details":[{"type":"reasoning.text","text":" odd → Lima","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":".","reasoning_details":[{"type":"reasoning.text","text":".","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"Div","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"isible by 3","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":": 33","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"; by 7","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":": 1","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"4;","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":" by ","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"21:","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":" 4.\n","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"Exactly","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":" one =","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":" 33 +","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":" 14 −","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":" 2×","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"4 = **","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"39**,","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":" which is odd →","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":" Lima.","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"id":"call_e43aa99cc25f4027ae2efc0f","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":""}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":"{\"city\": \"L"}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":"ima"}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":"\""}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":"}"}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":null},"finish_reason":"tool_calls","native_finish_reason":"tool_calls"}]}
+
+data: {"id":"gen-1798823291-9tV2UOQwYOc1kPqJQODa","object":"chat.completion.chunk","created":1798823291,"model":"qwen/qwen4-35b-a3b","provider":"Alibaba","service_tier":null,"choices":[{"index":0,"delta":{"content":"","role":"assistant"},"finish_reason":"tool_calls","native_finish_reason":"tool_calls"}],"usage":{"prompt_tokens":227,"completion_tokens":193,"total_tokens":420,"cost":0.0000831,"is_byok":false,"prompt_tokens_details":{"cached_tokens":0,"cache_write_tokens":0,"audio_tokens":0,"video_tokens":0},"cost_details":{"upstream_inference_cost":0.0000831,"upstream_inference_prompt_cost":0.00001362,"upstream_inference_completions_cost":0.00006948},"completion_tokens_details":{"reasoning_tokens":112,"image_tokens":0,"audio_tokens":0}}}
+
+data: [DONE]
+

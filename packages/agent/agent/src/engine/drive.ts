@@ -774,7 +774,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     return typeof passed === 'object' && 'effect' in passed ? null : passed
   }
 
-  private async remind(read: LoopRecordRead, owed: OwedReminder): Promise<Step> {
+  async remind(read: LoopRecordRead, owed: OwedReminder): Promise<Step> {
     const { call, slot, message, written } = owed
     const id = `${loopAction(call)}/${owed.passage}`
     const passage = minted(decodePassageId(id), id)

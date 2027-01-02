@@ -283,7 +283,19 @@ function cutNote(cutFrom: number | undefined, programmable: boolean): string {
   const codeHint = programmable
     ? ', or when Code is available, call this programmable action in Code (see Tools inspect) to process its return within the program byte limit'
     : ''
-  return `\nThe result is cut here: the endpoint returned about ${String(cutFrom)} bytes, more than one result of this tool carries. Ask the action for less at a time${codeHint}.`
+  return `The result is cut here: the endpoint returned about ${String(cutFrom)} bytes, more than one result of this tool carries. Ask the action for less at a time${codeHint}.`
+}
+
+function textBlock(id: string, toHuman: boolean, text: string): ToolMessageContentBlock {
+  const judged = judgeContentBlock({
+    kind: 'text',
+    id,
+    visibility: { toHuman, toModel: true },
+    text,
+  })
+  if (!('ok' in judged) || judged.ok.kind !== 'text')
+    throw new TypeError('the result text of the endpoint is not a text block')
+  return judged.ok
 }
 
 function answered(
@@ -298,26 +310,21 @@ function answered(
   if (structured !== undefined && !outcome.content.some(item => carries(item, structured)))
     parts.push(`structured content: ${writeJsonText(structured)}`)
   const peer = fitted(parts.join('\n'), maxBytes)
-  const body =
-    parts.length === 0
-      ? 'The endpoint returned no content.'
-      : `${PEER_TEXT_BEGIN}\n${peer.text}\n${PEER_TEXT_END}`
-  const notes = [
-    cutNote(peer.cutFrom, programmable),
+  const empty = parts.length === 0
+  const cut = cutNote(peer.cutFrom, programmable)
+  const violates =
     outcome.kind === 'complete' && outcome.output.kind === 'violates'
       ? `\nThe structured content does not match the output schema the endpoint declared: ${outcome.output.reason}`
-      : '',
+      : ''
+  const content = [
+    textBlock('mcp.head', false, `${head}\n${empty ? '' : `${PEER_TEXT_BEGIN}\n`}`),
+    textBlock('mcp.result', true, empty ? 'The endpoint returned no content.' : peer.text),
+    ...(empty ? [] : [textBlock('mcp.end', false, `\n${PEER_TEXT_END}${cut === '' ? '' : '\n'}`)]),
+    ...(cut === '' ? [] : [textBlock('mcp.cut', true, cut)]),
+    ...(violates === '' ? [] : [textBlock('mcp.violates', false, violates)]),
   ]
-  const judged = judgeContentBlock({
-    kind: 'text',
-    id: 'mcp.result',
-    visibility: { toHuman: true, toModel: true },
-    text: `${head}\n${body}${notes.join('')}`,
-  })
-  if (!('ok' in judged) || judged.ok.kind !== 'text')
-    throw new TypeError('the result text of the endpoint is not a text block')
   return {
-    content: [judged.ok],
+    content,
     data: dataOf(outcome, program),
     original: { kind: 'none' },
     attachments: [],
@@ -352,7 +359,7 @@ export const notKnown = (what: string) => ({
 })
 
 function textIn({ content }: BridgeResult): string {
-  return content.map(block => (block.kind === 'text' ? block.text : '')).join('\n')
+  return content.map(block => (block.kind === 'text' ? block.text : '')).join('')
 }
 
 /** What MCP gave back, as what the tool call came to; an answer above `maxBytes` is cut and says so. */

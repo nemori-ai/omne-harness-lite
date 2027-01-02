@@ -35,17 +35,17 @@ async function settled(tree: ReleaseTree, session: string) {
   )
 }
 
-const SMALL_WINDOW = 'moonshotai/kimi-k2.7-code'
+const SMALL_WINDOW = 'x-ai/grok-4.7'
 
 it(
   'C6 required root guidance exceeding model input budgets fails explicitly before dispatch',
   { tags: ['slow'], timeout: 360_000 },
   async () => {
     const root = workspace()
-    // This release model takes up to its 262144-token window as input. Its o200k tokenizer
+    // This release model takes up to its 500000-token window as input. Its o200k tokenizer
     // measures each space-separated hieroglyph as five tokens: the body exceeds the window while
     // it stays below the release fixture storage response limit, twice over in one history read.
-    const body = 'BUDGET_REQUIRED_802\n' + '𓀀 '.repeat(64_000)
+    const body = 'BUDGET_REQUIRED_802\n' + '𓀀 '.repeat(98_000)
     const requests: Asked[] = []
     const answers = toolCallsByRequest(asked => {
       requests.push(asked)
@@ -55,10 +55,10 @@ it(
       {
         script: async input => {
           const answer = await answers(input)
-          // The selected release record pins Moonshot AI as its serving provider.
+          // The selected release record pins xAI as its serving provider.
           return {
             ...answer,
-            body: answer.body.replaceAll('"provider":"OpenAI"', '"provider":"Moonshot AI"'),
+            body: answer.body.replaceAll('"provider":"OpenAI"', '"provider":"xAI"'),
           }
         },
         extraHistoryKinds: ['message.system_reminder'],
@@ -100,7 +100,7 @@ it(
               '\n',
           )
         })
-        await setModelSwitches(tree, { 'moonshotai/kimi-k2.7-code': true })
+        await setModelSwitches(tree, { 'x-ai/grok-4.7': true })
         const selected = await registered(tree, root)
         const control = await run(tree, await sessionIn(tree, selected, SMALL_WINDOW))
         const controlEnd = control.find(entry => entry.kind === 'run.terminal')?.payload
@@ -108,7 +108,7 @@ it(
           terminal: { outcome: 'completed' },
         })
         expect(requests).toHaveLength(1)
-        expect(requests[0]?.model).toBe('moonshotai/kimi-k2.7-code')
+        expect(requests[0]?.model).toBe('x-ai/grok-4.7')
         expect(requests[0]?.transcript).not.toContain('BUDGET_REQUIRED_802')
         writeFileSync(join(root, 'AGENTS.md'), body)
         const session = await sessionIn(tree, selected, SMALL_WINDOW)

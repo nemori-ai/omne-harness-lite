@@ -7,13 +7,14 @@ import {
   describedAdoption,
   type AuthorSegment,
   type CallFailure,
+  type CheckpointedToolExecutor,
   type OutputCodec,
   type TextRenderer,
   type ToolProgramOutput,
   type ToolReturnValidator,
 } from '@omne-harness/tool-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
-import { agentsAdoption, tree, type AgentsArguments, type AgentsCommandName } from './protocol.ts'
+import { agentsAdoption, tree, type AgentsCommandName } from './protocol.ts'
 
 /** What an open command answers: the text a reader gets and, in a program call, the value the text shows. */
 export type Said = Readonly<{ text: string; data?: unknown }>
@@ -34,7 +35,7 @@ const string = { type: 'string' } as const
 const stringOrNull = { type: ['string', 'null'] } as const
 const object = { type: 'object' } as const
 /** The value of each open command is the one its text shows: the dispatch as that command reads it. */
-const DOCUMENTS = {
+export const DOCUMENTS = {
   dispatch: {
     type: 'object',
     required: ['dispatch', 'session', 'state'],
@@ -151,7 +152,7 @@ const encoder = new TextEncoder()
 
 type Parts = Readonly<{
   codec: OutputCodec<Said>
-  output: ToolReturnValidator<AgentsArguments, Said>
+  output: ToolReturnValidator<unknown, Said>
   renderer: TextRenderer<Said>
   program: ToolProgramOutput<Said>
 }>
@@ -216,3 +217,13 @@ export function saidSegment(segment: Segment<string>): Segment<Said> {
   if ('failure' in segment || segment.ok.kind !== 'completed') return segment as Segment<never>
   return succeed({ kind: 'completed', value: said(segment.ok.value) })
 }
+
+export const saidExecutor = <A>(
+  executor: CheckpointedToolExecutor<A, string, null>,
+): CheckpointedToolExecutor<A, Said, null> => ({
+  checkpoint: executor.checkpoint,
+  initial: async (args, environment, context) =>
+    saidSegment(await executor.initial(args, environment, context)),
+  resume: async (input, environment, context) =>
+    saidSegment(await executor.resume(input, environment, context)),
+})

@@ -92,9 +92,7 @@ function provenanceOf(route: Route): RecordProvenance {
     ),
     'usage-fields': fact(
       'The terminal stream reports prompt_tokens, completion_tokens, cost, cached_tokens, cache_write_tokens, and reasoning_tokens.' +
-        (route.model === 'kimi-k2.7-code'
-          ? ''
-          : ' Cold input calibration compared the visible o200k representation with each recorded prompt: the largest non-reasoning residual was 115 tokens on this route’s tool-required input. This sample-bound allowance is omitted after an actual-usage prefix anchor hit.'),
+        ' Cold input calibration compared the visible o200k representation with each recorded prompt: the largest non-reasoning residual was 115 tokens on this route’s tool-required input. This sample-bound allowance is omitted after an actual-usage prefix anchor hit.',
     ),
     'output-schema': {
       measuredAt: later?.day ?? '2026-12-04',
@@ -119,7 +117,7 @@ function record(route: Route): KimiRecord {
   })
   return {
     name,
-    revision: later?.revision ?? (route.model === 'kimi-k2.7-code' ? '4' : '5'),
+    revision: later?.revision ?? '5',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.tag], reports: ['Moonshot AI'] },
@@ -163,14 +161,14 @@ function record(route: Route): KimiRecord {
     meter: {
       representation: 'kimi-visible-json/1',
       text: 'o200k-proxy/1',
-      ...(route.model === 'kimi-k2.7-code' ? {} : { coldRequestTokens: '115' }),
+      coldRequestTokens: '115',
       tokenizer: O200K_PROXY_TOKENIZER,
     },
     provenance: provenanceOf(route),
   }
 }
 
-export const KIMI_RECORDS: readonly [KimiRecord, KimiRecord, KimiRecord, KimiRecord] = [
+export const KIMI_RECORDS: readonly [KimiRecord, KimiRecord, KimiRecord] = [
   record({
     model: 'kimi-k3.2-flash',
     tag: 'moonshotai',
@@ -223,15 +221,5 @@ export const KIMI_RECORDS: readonly [KimiRecord, KimiRecord, KimiRecord, KimiRec
     named: true,
     reasoningOff:
       'With reasoning.enabled=false the gateway returned 200 and reported zero reasoning tokens.',
-  }),
-  record({
-    model: 'kimi-k2.7-code',
-    tag: 'moonshotai',
-    window: '262144',
-    maxOutput: '235929',
-    required: false,
-    named: false,
-    reasoningOff:
-      'The gateway rejected reasoning.enabled=false with HTTP 400, indicating reasoning is mandatory.',
   }),
 ]

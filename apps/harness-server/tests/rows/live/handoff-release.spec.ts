@@ -42,7 +42,7 @@ function longErrand(requests: Asked[]): GatewayScript {
       type: 'function',
       function: { name: 'Ask', arguments: '{"command":"unknown-command","params":{}}' },
     }
-    const serving = { model: asked.model, provider: 'Moonshot AI' }
+    const serving = { model: asked.model, provider: 'xAI' }
     return {
       status: 200,
       contentType: 'text/event-stream',
@@ -64,7 +64,7 @@ describe('a call whose session goes on in the next one, on the release tree', ()
       const options = {
         script: longErrand(requests),
         permission: 'bypass-permissions',
-        compactionTriggerPercent: '20',
+        compactionTriggerPercent: '12',
         unacknowledgedResults: 8,
         extraHistoryKinds: ['session.handed-off', 'session.opened'],
         rowConfig: { 'context-compaction': { handoff: { distortionThreshold: 0.99, steps: 8 } } },
@@ -75,7 +75,7 @@ describe('a call whose session goes on in the next one, on the release tree', ()
           '--definition',
           'general-purpose',
           '--model',
-          'moonshotai/kimi-k2.7-code',
+          'x-ai/grok-4.7',
         ])
         const session = String(bodyOf(created)['session'])
         const tenant = savedTenant(tree.home)

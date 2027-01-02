@@ -1,0 +1,154 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "tool-arguments",
+    "tool": "get_weather"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "{\"city\":\"Lima\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "tool_call",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "call_5vqUZJPJyjkbHn4UEh9kU2qj",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b1",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "data",
+            "value": {
+              "kind": "string",
+              "value": "gAAAAABrN9pkrY0nMGsTb3TXnPDC9NJJDzeJM3eh-KievuQO5frPav_knamLjocjY2YzPUKP9F5vIpX6p8Lt6VDrdd6yNqlnuyAgitxcUL3-HuogBvH8mBAbDd3jvnZ26Ql-vFgSD4U7-ssknKNJMyr9h3SNaTpHJLdiZfHTN_Hn4NRPnmZ3byljrMEz0etmKE7o_BZhyozEX8aTyyns_9WL4ZtFF1uBPWKeoY3mSxCNMszJ3rs6HPw9D4Uh9bRimBeMGgPKNcrt2JwyDULFvUUv6VH05AjpMSbVoAswU7F4QlbzwKTmXt3cZOxP8Q_JZVDBvnfoDKhSEfujLpuLg1-l7_A1IGmrXeYY4HZ90Q3Rg7TgpvMqTXuU7h5Gyl6L7lTb6WFA7sobLfxq4Ykby-FJG3gDpawkSzNi0b-HQ7cMXIlML9n5Lftd2AKf6vwktBY4RrSwWYyUW7KfeJFjOYbzMKXduLzCXLkLgPPKnSCH4jFDJRy-sDzIDg-tj2ZsUN-sxG9oK2HaeL-En2M_fxJVC5v8StPpUx4ddzz7Ot4GZvx9jCpzqBV7sTQdslWqNdpL0gINMd6W-IbfPtKClJO6T6s4ie0laOh2q0vI4RfpymR2KmHl94R8J34Cs5cXE34geFU_xmTSKt_qQHMNJQ_1x8A_pnvrhcBdmoyTdNAOci60mEMN6fhLD3IrkrCaHvWpgjHOuqqJ5eFJBOgV3u3bWl4WWES70Sh13KuRy_iI3fsv_omYl-8-ayzKndmT4dkFho7BZpxMOOrZvGRKM1bv2Glr_VNmt2B-mgekUanaHMypEU13oJpVeDakgwAnPlywRS6UZ2tlXLWdRoKUXCchdwp8anlP9yl9WdyAIysH2kUWYCwxrqgSoM5_0MEyNSeckqoWVHl7oNJjhehyMz3T9-ANP0tYbfGADuPzewrGDCvJUX7yHuCiT4TD9Y0mIcdRyrgwi3kfiZ1jlS8qz-mSwtoknKJH2-LjqB8ObgarJFmUTslbhgevXZ7-6n9sisdru91uMGTpFmmKcEJ6fxJXmoFgGumbIcbZ7Z9Q4r0EGEiIHKtu3QyB0JVtquL8icXu8JabvV2AsL1--sthICR9lizuT-Uc0QgjSsZ6cw2lQdHmCy7VDzHYX3L3-FtikQc3zLLBvWRhIbanDsETf1sZPTJuXZUL832OuxDOqLs5MTwzGNT8gmOWNuHls9P5sU05BYX70FjjI1h5O52OtAAczu17GXhmCprb23ImIQoMHvHw8U_QGMHDTT0vqwIDus0969yKhZI4qEMGnSmLhDVkXJhYradqLXCOV5rYhuDSzp26ALza1hstUCHOtun5MAQCncfrccKpDACfSTOWTvIKzpzvtp3x6y-8Afz6jJUrPSp0LYD5a-cXuC_kCrT8IWHFgZ99xUtL0oA24cQ-5e0k9SBIzteCXfQIuprSwc71OWk_0jJNWIpA1gzBdPxKWohqczdXskoVofrzfhySk9kTv1ByxrkKtOgNQzXFbsIJjBkNflALv-sEkDJhAIjNw0lwacWEl32CkUTHzfFAS47vg_QBnCR1Cv0zLxtpXYV9IqoOde1-M7adHzsL-tpOk3QkQS9wWMk6sNx2g-JmmTtKvxWgQnx-g9_2imKmTgNOpTKd1pdIxRWtMDLjcMY6PsSuWxurKm0tA3ikr8o4x2-c4x5xiAtbBmyRfzFSBdgNWojfnb9GlnS-RLDEDTghnlroqhg1f17u35HoSmOWpVKabaTqtTTXdF1vuiva8Te6yfYgvLa0KGMQyJPTI70H_chbErcvTQXFIZNcPG8ZRAXoXH60mGN0HPQnIQm08MfjiMlnTpkGDse-lWrTG1DM3d1MZZkXEoXh6x1fLFL2_J-3RWrz4FOrYNqS9-38sKdh4wEdKZ2zGCVZHDHFVBahMr6SiOH837rwV67E52OO8wO3MQkxgd7EROxFHhiE7xutdpb2IzOWE46QYpjTKrP3PSAQC_mYO4lXh-khai9tpHFdZrZ-fWaLc0vnxCd8_Psim35Gtogz6oTw9wpvYw94LIZjBaoC8nudGpvbwIsDf6ZlKDWTeGa0nBUL8yWeo_xDDWPIAk1l7oDuut5UmeNrzVLwnw168ljdPFeAHsYJM_d5SfM3Q4V7NkAyZSC7ec34htfZodAMFxgUr_jbehVO0A5IUhS5Q6RkTErHnKqINkMqggG2pZn2bXu9eR6uj68uiqtRtsMU-woMBw1gEDNKfr1ZKOuXhAUuZSIn7jQuOs67znkg6kmcX3Mgpkjd1qxFfdej27gYIFsYSNnNguWuK-g_WwzsO7CLN997Uc9s4JQn_k24Rpy7qVYeIHCpJvYSZs8QlQorzfF84VvYmUorE5BklkFlYYIMznnaq33bALRFg3caAYk7SHWHb3-OMgOI_uDlX_R9O2wwvzyCuRPdhvD4SxWjregogFGHPlIP_apQoHGeevP4vYF1CFatoVphvdzaS6o6viV81MoY6Tr4Xv2z1CkFQK0dfAIRQsq4fXCxIXFSKyyX7lgcOgoWi4OJ_PEWcs8B4jDtJRzcznMadnBscDWXsjE9q3TrIvvmVxoPrjYp7tP0L2GUu6h_2DPbBhYUFn4oiXe4oG8pDqV-PYjhmsgv9YyEz8Qnz-Q4kHZ6tvabbI7U1wOm9CKAj-uG2_LKzoJiyveYfTSn438D92KJLxwxwwo-_Y4kisfSHacgS04LVfKZ-X0-VBg6dofid3tCZbUjHCIgW3Lz3dgVzcfHU9gQmCAsfju-sLNgYXAFKc9HDcpJEDt35aOiX4sWFWp5RrlXWjdwItcCX4odPwFMogb5eR2_Z4RNocIxZ5a7PHT8fgHgFQMetxchADVGFp42u54bbkc=.eyJlbmRwb2ludF9zbHVnIjoib3BlbmFpL2dwdC02LjItc29sLXByby0yMDI2MTExN3xvcGVuYWkifQ"
+            }
+          },
+          {
+            "key": "format",
+            "value": {
+              "kind": "string",
+              "value": "openai-responses-v1"
+            }
+          },
+          {
+            "key": "id",
+            "value": {
+              "kind": "string",
+              "value": "rs_03c7358609ad6296016b37da641fd087d1bf7df8a4a3f70d3d"
+            }
+          },
+          {
+            "key": "index",
+            "value": {
+              "kind": "number",
+              "lexeme": "0"
+            }
+          },
+          {
+            "key": "type",
+            "value": {
+              "kind": "string",
+              "value": "reasoning.encrypted"
+            }
+          }
+        ]
+      },
+      "pairs": []
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "unknown",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "104",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "45",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.005604",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/OpenAI",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

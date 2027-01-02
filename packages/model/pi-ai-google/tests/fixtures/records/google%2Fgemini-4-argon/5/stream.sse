@@ -1,0 +1,62 @@
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+data: {"id":"gen-1798823288-1MMQ3yLA8srdsVJzmjJZ","object":"chat.completion.chunk","created":1798823288,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"**Calculating Divisible Numbers**\n\nI'm focusing on identifying integers between 1 and 99 that are divisible by 3 or 7, but not by their product. This involves careful exclusion of numbers divisible by 21 to isolate the specific set.\n\n","reasoning_details":[{"type":"reasoning.text","text":"**Calculating Divisible Numbers**\n\nI'm focusing on identifying integers between 1 and 99 that are divisible by 3 or 7, but not by their product. This involves careful exclusion of numbers divisible by 21 to isolate the specific set.\n\n","format":"google-gemini-v1","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+data: {"id":"gen-1798823288-1MMQ3yLA8srdsVJzmjJZ","object":"chat.completion.chunk","created":1798823288,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":null,"reasoning_details":[{"type":"reasoning.encrypted","data":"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.eyJlbmRwb2ludF9zbHVnIjoiZ29vZ2xlL2dlbWluaS00LWFyZ29uLTIwMjYxMDEzfGdvb2dsZS12ZXJ0ZXgvZ2xvYmFsIn0","format":"google-gemini-v1","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823288-1MMQ3yLA8srdsVJzmjJZ","object":"chat.completion.chunk","created":1798823288,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"id":"nUx3pP1k","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823288-1MMQ3yLA8srdsVJzmjJZ","object":"chat.completion.chunk","created":1798823288,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":null,"reasoning_details":[{"type":"reasoning.encrypted","data":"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.eyJlbmRwb2ludF9zbHVnIjoiZ29vZ2xlL2dlbWluaS00LWFyZ29uLTIwMjYxMDEzfGdvb2dsZS12ZXJ0ZXgvZ2xvYmFsIn0","format":"google-gemini-v1","id":"nUx3pP1k","index":1}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823288-1MMQ3yLA8srdsVJzmjJZ","object":"chat.completion.chunk","created":1798823288,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":"{\"city\":\"Lima"}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823288-1MMQ3yLA8srdsVJzmjJZ","object":"chat.completion.chunk","created":1798823288,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":"\""}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823288-1MMQ3yLA8srdsVJzmjJZ","object":"chat.completion.chunk","created":1798823288,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":"}"}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1798823288-1MMQ3yLA8srdsVJzmjJZ","object":"chat.completion.chunk","created":1798823288,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":null},"finish_reason":"tool_calls","native_finish_reason":"requires_action"}]}
+
+data: {"id":"gen-1798823288-1MMQ3yLA8srdsVJzmjJZ","object":"chat.completion.chunk","created":1798823288,"model":"google/gemini-4-argon","provider":"Google","service_tier":"default","choices":[{"index":0,"delta":{"content":"","role":"assistant"},"finish_reason":"tool_calls","native_finish_reason":"requires_action"}],"usage":{"prompt_tokens":143,"completion_tokens":451,"total_tokens":594,"cost":0.009592,"is_byok":false,"prompt_tokens_details":{"cached_tokens":0,"cache_write_tokens":0,"audio_tokens":0,"video_tokens":0},"cost_details":{"upstream_inference_cost":0.009592,"upstream_inference_prompt_cost":0.000572,"upstream_inference_completions_cost":0.00902},"completion_tokens_details":{"reasoning_tokens":432,"image_tokens":0,"audio_tokens":0}}}
+
+data: [DONE]
+

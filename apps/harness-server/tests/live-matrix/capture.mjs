@@ -5,11 +5,16 @@ import https from 'node:https'
 import { observeResponseBytes } from './response-bytes.ts'
 import { appendFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
+import { gunzipSync } from 'node:zlib'
 
 const file = process.env['LIVE_MATRIX_EXCHANGES']
 const SECRET = /sk-or-v1-[0-9a-z]{16,}|bearer\s+\S{16,}/iu
 const original = https.request
 let next = 0
+
+// The Messages and chat endpoints take a request in gzip: what is written, and looked through for a key, is its text.
+const textOf = bytes =>
+  (bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes).toString('utf8')
 
 function write(record) {
   const line = JSON.stringify(record)
@@ -32,7 +37,7 @@ https.request = function (url, ...rest) {
         at: new Date().toISOString(),
         url: href,
         part: 'request',
-        body: Buffer.from(chunk).toString('utf8'),
+        body: textOf(Buffer.from(chunk)),
       })
     return end.call(this, chunk, ...more)
   }

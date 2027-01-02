@@ -9,7 +9,6 @@ const MEASURED: Readonly<Record<string, 'supported' | 'unsupported'>> = {
   'gpt-6-luna': 'unsupported',
   'openai/gpt-5.6-luna': 'supported',
   'openai/gpt-5.6-luna-pro': 'supported',
-  'openai/gpt-5.6-sol-pro': 'supported',
   'openai/gpt-5.6-terra': 'supported',
   'openai/gpt-5.6-terra-pro': 'supported',
   'openai/gpt-6-astra-pro': 'supported',
@@ -18,7 +17,10 @@ const MEASURED: Readonly<Record<string, 'supported' | 'unsupported'>> = {
   'openai/gpt-6-sol-pro': 'supported',
   'openai/gpt-6.1-sol': 'supported',
   'openai/gpt-6.1-terra': 'supported',
+  'openai/gpt-6.1-terra-pro': 'supported',
   'openai/gpt-6.2-astra': 'supported',
+  'openai/gpt-6.2-astra-pro': 'supported',
+  'openai/gpt-6.2-sol-pro': 'supported',
   'openai/gpt-6.2-sol': 'supported',
 }
 // A route with no credential at hand that day: it states unsupported and its fact says it was not measured.
@@ -27,6 +29,9 @@ const UNMEASURED: readonly string[] = ['gpt-6-luna']
 const MEASURED_ON: Readonly<Record<string, string>> = {
   'gpt-6.3-astra': '2026-12-12',
   'openai/gpt-6.3-astra': '2026-12-12',
+  'openai/gpt-6.2-astra-pro': '2027-01-01',
+  'openai/gpt-6.2-sol-pro': '2027-01-01',
+  'openai/gpt-6.1-terra-pro': '2027-01-01',
 }
 const EVIDENCE = 'packages/model/pi-ai-openai/tests/fixtures/observations/output-schema.json'
 
