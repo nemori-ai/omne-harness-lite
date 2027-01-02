@@ -110,6 +110,8 @@ const menuLabels = (app: ElectronApplication) =>
       .flatMap(each => each.submenu?.items.map(line => line.label) ?? []),
   )
 
+test.skip(process.platform !== 'darwin', 'the windows on the screen are read on macOS only')
+
 test('一份 Plugin 借 observe：人在屏上点窗口，标记先于第一帧；人、页面、窗口与 Plugin 各让它结束一次', async ({
   launchApp,
   server,
