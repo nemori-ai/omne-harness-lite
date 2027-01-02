@@ -10,6 +10,15 @@ import { DEEPSEEK_RECORDS, officialDeepSeekProfiles } from '../src/index.ts'
 import { FAMILY } from './support/deepseek.ts'
 
 const root = fileURLToPath(new URL('./fixtures/records/', import.meta.url))
+const repository = fileURLToPath(new URL('../../../../', import.meta.url))
+/** The window, without what the upstream said it keeps of it for a reply where it refused an input. */
+function inputSeen(record: (typeof DEEPSEEK_RECORDS)[number]): string {
+  const { samples } = JSON.parse(
+    readFileSync(join(repository, record.provenance.engine.evidence), 'utf8'),
+  ) as { samples: Readonly<Record<string, { error?: string }>> }
+  const kept = /asks for (\d+) output tokens/.exec(samples['input-over']?.error ?? '')?.[1]
+  return String(BigInt(record.profile.context.window.provided) - BigInt(kept ?? '0'))
+}
 it.each(DEEPSEEK_RECORDS)(
   'counts the actual tool request and covers its measured cold input on $name',
   async record => {
@@ -67,6 +76,7 @@ it.each(DEEPSEEK_RECORDS)(
         BigInt(check.measurement.amount) + BigInt(check.measurement.margin),
       ).toBeGreaterThanOrEqual(BigInt(tokens))
       expect(check.measurement.method.owner).toBe('@omne-harness/pi-ai-deepseek')
+      expect(check.limit).toBe(inputSeen(record))
     } finally {
       await binding.release()
     }

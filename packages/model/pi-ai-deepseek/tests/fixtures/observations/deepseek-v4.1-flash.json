@@ -1075,6 +1075,83 @@
       "images": 31,
       "imageBase64Bytes": 5456,
       "error": "No endpoints found for deepseek/deepseek-v4.1-flash. Every candidate endpoint was removed during routing: Filter by Image Support removed deepinfra/fp8/flex, re"
+    },
+    "input-over-seen": {
+      "reportedAt": "2026-12-22",
+      "requestSha256": "4ba28274d2937613abda377358a45c235a4534e86144ca2b11373bc9bcfc6685",
+      "responseSha256": "5723a46e370b7651c6aefa0b1bb86688df492fbd4bb938da8adad64f7ecc9a4e",
+      "status": 400,
+      "maxTokens": null,
+      "error": "This model configuration accepts at most 1048576 combined input and output tokens. However, your request has 918263 input tokens and asks for 131072 output tokens (1049335 tokens total)."
+    },
+    "input-over": {
+      "measuredAt": "2027-01-02",
+      "requestSha256": "59a9960357900c3ce26de0fe25f54e9a09cd4678e74e3a764565e55490f85325",
+      "responseSha256": "d2edcb7ba069b62cc1b1b44a80547fa437a7ab2da9ad458c7287799dfa98ec11",
+      "status": 400,
+      "provider": "DeepInfra",
+      "maxTokens": null,
+      "error": "This model configuration accepts at most 1048576 combined input and output tokens. However, your request has 917537 input tokens and asks for 131072 output tokens (1048609 tokens total). Please reduce the input length or requested output length."
+    },
+    "input-under": {
+      "measuredAt": "2027-01-02",
+      "requestSha256": "062a84e94b4d11829eb10bba331094664ff1971ab86cfa59eb4300adb7d7fd1d",
+      "responseSha256": "75173edd9988082073d7d63311e43be2f8965c8f6e8e11a07d63e90f2bbaa2d5",
+      "status": 200,
+      "provider": "DeepInfra",
+      "requestId": "gen-1798869813-vjY0jJORYj9PlT0zfiYg",
+      "finish": "stop",
+      "maxTokens": null,
+      "usage": {
+        "prompt_tokens": 917437,
+        "completion_tokens": 39,
+        "cost": "0.1257459056"
+      }
+    },
+    "input-over-named-output": {
+      "measuredAt": "2027-01-02",
+      "requestSha256": "515b49d967c6313ca321339caf73d6f890ee3cf44e4d76067d0c62073a89dc1b",
+      "responseSha256": "72c41a649978f295d3cb4ae27945407a4363c49aefe3692919e18ccde12bf342",
+      "status": 200,
+      "provider": "DeepInfra",
+      "requestId": "gen-1798869852-dxemE9QC9bhi3nsW9dK0",
+      "finish": "stop",
+      "maxTokens": 1000,
+      "usage": {
+        "prompt_tokens": 917537,
+        "completion_tokens": 50,
+        "cost": "0.0038965192"
+      }
+    },
+    "long-reply": {
+      "measuredAt": "2027-01-02",
+      "requestSha256": "201fa88643bb03391fb38a4d120acb822e3ce1fc4d7ed3911cc8871f07488aac",
+      "responseSha256": "4a862ea0ce1875c3962c7556dcbcc274b82303fb76347c42630daf2ef8f2efbc",
+      "status": 200,
+      "provider": "DeepInfra",
+      "requestId": "gen-1798869932-IKGwW2ZrlpxOkk1eSfJk",
+      "finish": "length",
+      "maxTokens": null,
+      "usage": {
+        "prompt_tokens": 150066,
+        "completion_tokens": 131072,
+        "cost": "0.060847584"
+      }
+    },
+    "long-reply-named-output": {
+      "measuredAt": "2027-01-02",
+      "requestSha256": "b8276f9f9735488c6b3789df98a4bc37073df751624ccf059014a177c373c2d9",
+      "responseSha256": "5b11f2e60ad171bf94544af290f87538c251d698a035863e451a7973cd58a744",
+      "status": 200,
+      "provider": "DeepInfra",
+      "requestId": "gen-1798873398-uxX79UJvdqNCqqA7or0S",
+      "finish": "stop",
+      "maxTokens": 393216,
+      "usage": {
+        "prompt_tokens": 150066,
+        "completion_tokens": 149002,
+        "cost": "0.0505803264"
+      }
     }
   },
   "coldCalibration": {

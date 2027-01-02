@@ -8,17 +8,12 @@
   {
     "kind": "block-delta",
     "index": "0",
-    "delta": "The"
+    "delta": "We"
   },
   {
     "kind": "block-delta",
     "index": "0",
-    "delta": " user wants me to read the ticket."
-  },
-  {
-    "kind": "block-delta",
-    "index": "0",
-    "delta": " Let me call the tool."
+    "delta": " need read ticket."
   },
   {
     "kind": "block-open",
@@ -42,7 +37,7 @@
         "toHuman": true,
         "toModel": true
       },
-      "text": "The user wants me to read the ticket. Let me call the tool."
+      "text": "We need read ticket."
     }
   },
   {
@@ -55,7 +50,7 @@
         "toHuman": true,
         "toModel": true
       },
-      "callId": "call-1a8b7df0-f795-47d8-90d2-8fc22e06d979",
+      "callId": "call-13994c21-32b0-4a9e-b71c-6c0c8fb8d62c",
       "name": "read_ticket",
       "arguments": {
         "kind": "object",
@@ -113,7 +108,7 @@
                   "key": "end",
                   "value": {
                     "kind": "number",
-                    "lexeme": "59"
+                    "lexeme": "20"
                   }
                 }
               ]
@@ -147,7 +142,7 @@
         {
           "name": "output",
           "state": "known",
-          "lexeme": "39",
+          "lexeme": "29",
           "unit": "token"
         },
         {
@@ -165,14 +160,14 @@
         {
           "name": "reasoning",
           "state": "known",
-          "lexeme": "15",
+          "lexeme": "5",
           "unit": "token"
         }
       ],
       "cost": [
         {
           "state": "known",
-          "lexeme": "0.0000574",
+          "lexeme": "0.0000532",
           "unit": "openrouter-credit",
           "source": "billable"
         }

@@ -14,7 +14,13 @@ import type { WaitRecord } from '@omne-harness/tool-contract'
 import { isCallWait } from './bridge.ts'
 import { digestOf } from './contract.ts'
 import { callCompletion } from './identities.ts'
-import { lateProductsText, lateText, shownContentOf, shownProducts } from './outcome.ts'
+import {
+  lateProductsWords,
+  lateWords,
+  shownContentOf,
+  shownProducts,
+  type LateWords,
+} from './outcome.ts'
 import { OWNER } from './protocol.ts'
 
 /** What Tool keeps of the call that made a Model call: whether it ended, and its waits. Null: no such call. */
@@ -25,20 +31,23 @@ export type CallWaits =
     }>
   | Readonly<{ kind: 'unavailable' }>
 
-export type SendAnswer = 'sent' | Readonly<{ refused: 'archived' | 'no-such-session' }> | 'unknown'
+export type SendAnswer =
+  | 'sent'
+  | Readonly<{ refused: 'archived' | 'no-such-session' | 'content' }>
+  | 'unknown'
 
 /** Sends a Model call's result, with the blocks only the person sees, into its session; a request is recalled, not sent twice. */
 export interface ModelResultSessions {
   send(
     tenant: TenantId,
-    input: Readonly<{
-      session: string
-      call: string
-      request: string
-      text: string
-      shown: readonly ContentBlock[]
-      wake: boolean
-    }>,
+    input: LateWords &
+      Readonly<{
+        session: string
+        call: string
+        request: string
+        shown: readonly ContentBlock[]
+        wake: boolean
+      }>,
   ): Promise<SendAnswer>
 }
 
@@ -60,10 +69,22 @@ const NO_CALL: Answer = fail({
   field: 'key',
   reason: 'the reference names no Model call',
 })
+const NOT_TAKEN: Answer = fail({
+  kind: 'invalid',
+  field: 'parts',
+  reason: 'the session takes no part of it',
+})
 function sentAnswer(sent: SendAnswer, saved: () => Answer): Answer {
   if (sent === 'sent') return saved()
   if (sent === 'unknown') return fail({ kind: 'outcome-unknown' })
-  return sent.refused === 'archived' ? fail({ kind: 'denied' }) : UNAVAILABLE
+  switch (sent.refused) {
+    case 'archived':
+      return fail({ kind: 'denied' })
+    case 'content':
+      return NOT_TAKEN
+    case 'no-such-session':
+      return UNAVAILABLE
+  }
 }
 const took = (wait: WaitRecord) => wait.phase === 'closed' && wait.cause === 'continued'
 const stopped = (waits: readonly WaitRecord[]) =>
@@ -88,11 +109,18 @@ export function createModelsReceiver(input: ModelsReceiverInput): ModelResultRec
     const sessions = input.sessions()
     if (sessions === undefined) return UNAVAILABLE
     const { consumer, settlement, parts, key } = delivery
-    const text = lateText(consumer.purpose, settlement, shownContentOf(consumer.purpose, parts))
+    const words = lateWords(consumer.purpose, settlement, shownContentOf(consumer.purpose, parts))
     const request = `model-result/${digestOf([call, key.result])}`
     const shown = consumer.purpose === 'generate' ? shownProducts(parts) : []
     const sent = await sessions
-      .send(tenant, { session: consumer.work, call: consumer.position, request, text, shown, wake })
+      .send(tenant, {
+        ...words,
+        session: consumer.work,
+        call: consumer.position,
+        request,
+        shown,
+        wake,
+      })
       .catch(() => 'unknown' as const)
     return sentAnswer(sent, () => saved(call, delivery))
   }
@@ -106,14 +134,13 @@ export function createModelsReceiver(input: ModelsReceiverInput): ModelResultRec
     const parts = delivery.products.map(block => ({ kind: 'sealed', trims: [], block }) as const)
     const digest = digestOf([call, key.dispatch, 'products'])
     const record = `model-products/${digest}`
-    const text = lateProductsText(parts)
     const shown = shownProducts(parts)
     const sent = await sessions
       .send(tenant, {
+        ...lateProductsWords(parts),
         session: consumer.work,
         call: consumer.position,
         request: record,
-        text,
         shown,
         wake: true,
       })

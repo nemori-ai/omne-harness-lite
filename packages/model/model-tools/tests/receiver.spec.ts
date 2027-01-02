@@ -104,7 +104,7 @@ describe('the receiver of the results of Models calls', () => {
     expect(unknown.sent.map(item => item.wake)).toEqual([true])
   })
 
-  it('maps what the session answers: unknown stays unknown, archived is denied, and no session or no port is unavailable', async () => {
+  it('maps what the session answers: unknown stays unknown, archived is denied, refused content is invalid, and no session or no port is unavailable', async () => {
     const ended = call(true, wait('terminal'))
     const unavailable = {
       failure: { kind: 'unavailable', dependency: '@omne-harness/model-tools' },
@@ -112,6 +112,9 @@ describe('the receiver of the results of Models calls', () => {
     expect(await world(ended, 'unknown').push()).toEqual({ failure: { kind: 'outcome-unknown' } })
     expect(await world(ended, { refused: 'archived' }).push()).toEqual({
       failure: { kind: 'denied' },
+    })
+    expect(await world(ended, { refused: 'content' }).push()).toMatchObject({
+      failure: { kind: 'invalid', field: 'parts' },
     })
     expect(await world(ended, { refused: 'no-such-session' }).push()).toEqual(unavailable)
     expect(await world(ended, null).push()).toEqual(unavailable)
@@ -149,6 +152,9 @@ describe('the receiver of the results of Models calls', () => {
     })
     expect(await world('throws', { refused: 'archived' }).push(late)).toEqual({
       failure: { kind: 'denied' },
+    })
+    expect(await world('throws', { refused: 'content' }).push(late)).toMatchObject({
+      failure: { kind: 'invalid', field: 'parts' },
     })
   })
 

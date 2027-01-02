@@ -634,17 +634,15 @@ describe('the intent in the call envelope (design table: intent decoding)', () =
     expect(commandMenu(plain)).not.toContain('"intent"')
   })
 
+  const cmd = (name: string, schema: string): Commands['commands'][number] => {
+    const base = withEncoding('wrapped').commands[0]!
+    if (base.parameters.kind !== 'declared') throw new Error('declared')
+    const value = { ...base.parameters.value, schema: json(schema) }
+    return { ...base, name, parameters: { kind: 'declared', value } }
+  }
+
   it('derives isomorphic wrapped params.anyOf preserving optional top-level fields, oneOf/nullable/default signatures, scalarUnion, smallRequiredStruct, smallLeafStruct, and deep non-help optional minLength', () => {
     const plain = withEncoding('wrapped')
-    const base = plain.commands[0]!
-    if (base.parameters.kind !== 'declared') throw new Error('declared')
-    const baseVal = base.parameters.value
-    const cmd = (name: string, schema: string): Commands['commands'][number] => ({
-      ...base,
-      name,
-      parameters: { kind: 'declared', value: { ...baseVal, schema: json(schema) } },
-    })
-
     const withHelp: Commands = {
       ...plain,
       commands: [
@@ -804,7 +802,46 @@ describe('the intent in the call envelope (design table: intent decoding)', () =
       '"implicitObj":{"type":"object","required":["k"],"properties":{"k":{"type":"string"}}}',
     )
     expect(deepText).not.toContain('"bad"')
-    expect(deepText).toContain('"untyped":{"type":"object"}')
+    expect(deepText).toContain('"untyped":{}')
+  })
+
+  it.each([
+    ['says nothing', '{}', '{}'],
+    ['is written elsewhere', '{"$ref":"#/$defs/ref"}', '{}'],
+    ['is described only', '{"description":"any value"}', '{}'],
+    [
+      'is one of several of which one says nothing',
+      '{"anyOf":[{"type":"object","properties":{"a":{"type":"string"}}},{}]}',
+      '{}',
+    ],
+    [
+      'is one of several of which one is a choice itself',
+      '{"anyOf":[{"anyOf":[{"type":"string"},{"type":"object","properties":{"a":{}}}]},{"type":"array"}]}',
+      '{}',
+    ],
+    [
+      'is all of several objects',
+      '{"allOf":[{"type":"object","properties":{"a":{"type":"string"}}},{"type":"object"}]}',
+      '{"type":"object"}',
+    ],
+    ['is an object too deep to show', '{"type":"object"}', '{"type":"object"}'],
+    ['is one of five words', '{"enum":["a","b","c","d","e"]}', '{"enum":["a","b","c","d","e"]}'],
+    [
+      'is all of several texts',
+      '{"allOf":[{"type":"string"},{"maxLength":9}]}',
+      '{"type":"string"}',
+    ],
+  ])('shortened, a field whose schema %s is given no type of its own making', (_, field, shown) => {
+    const table: Commands = {
+      ...withEncoding('wrapped'),
+      commands: [
+        cmd('set', `{"type":"object","required":["value"],"properties":{"value":${field}}}`),
+        cmd('help', '{"type":"object","properties":{}}'),
+      ],
+    }
+    expect(writeJsonText(commandCallSchema(table))).toContain(
+      `"required":["value"],"properties":{"value":${shown}}`,
+    )
   })
 
   it('names the items of an array it folds, as their type or as anything, so that no bounded array stands without them', () => {
@@ -846,6 +883,104 @@ describe('the intent in the call envelope (design table: intent decoding)', () =
       '"refs":{"type":"array","minItems":1,"maxItems":9,"items":{"type":"string"}}',
     )
     expect(written).toContain('"either":{"type":"array","minItems":1,"maxItems":9,"items":{}}')
+  })
+
+  const OBJECT = '{"type":"object"}'
+  const TURNS = '[{"required":["path"]},{"required":["url"]}]'
+  const PLACES = '"properties":{"path":{"type":"string"},"url":{"type":"string"}}'
+  const fieldOf = (value: JsonValue, name: string): JsonValue => {
+    if (value.kind !== 'object') throw new Error(`no object to have ${name}`)
+    return value.entries.find(({ key }) => key === name)!.value
+  }
+  const paramsOf = (schema: string, help: boolean): string => {
+    const commands = [cmd('open', schema), ...(help ? [cmd('help', OBJECT)] : [])]
+    const shown = commandCallSchema({ ...withEncoding('wrapped'), commands })
+    return writeJsonText(fieldOf(fieldOf(shown, 'properties'), 'params'))
+  }
+
+  // Beside a choice stands what holds for every branch of it: a branch that names no type has that one.
+  it.each([
+    ['anyOf', `{"type":"object",${PLACES},"anyOf":${TURNS}}`, `{"anyOf":[${OBJECT},${OBJECT}]}`],
+    ['oneOf', `{"type":"object",${PLACES},"oneOf":${TURNS}}`, `{"anyOf":[${OBJECT},${OBJECT}]}`],
+    ['fields', `{${PLACES},"anyOf":${TURNS}}`, `{"anyOf":[${OBJECT},${OBJECT}]}`],
+    [
+      'a type given by allOf',
+      `{"allOf":[{"type":"object"}],"anyOf":${TURNS}}`,
+      `{"anyOf":[${OBJECT},${OBJECT}]}`,
+    ],
+    [
+      'a type or nothing',
+      `{"type":["object","null"],"anyOf":${TURNS}}`,
+      `{"anyOf":[${OBJECT},${OBJECT}]}`,
+    ],
+    [
+      'the type of a text',
+      '{"type":"string","anyOf":[{"pattern":"^a"},{"pattern":"^b"}]}',
+      '{"anyOf":[{"type":"string"},{"type":"string"}]}',
+    ],
+    [
+      'a list, whose items come along',
+      '{"type":"array","items":{"type":"string"},"oneOf":[{"minItems":1},{"maxItems":9}]}',
+      '{"anyOf":[{"type":"array","minItems":1,"items":{"type":"string"}},{"type":"array","maxItems":9,"items":{"type":"string"}}]}',
+    ],
+    [
+      'a type that one branch narrows',
+      '{"type":"number","anyOf":[{"type":"integer"},{"minimum":5}]}',
+      '{"anyOf":[{"type":"integer"},{"type":"number","minimum":5}]}',
+    ],
+    [
+      'a type, over one branch and null',
+      '{"type":"object","anyOf":[{"title":"x"},{"type":"null"}]}',
+      OBJECT,
+    ],
+    [
+      'a type, over true',
+      '{"type":"object","anyOf":[true,{"title":"x"}]}',
+      `{"anyOf":[${OBJECT},${OBJECT}]}`,
+    ],
+    [
+      'two types, neither chosen',
+      `{"type":["object","string"],"anyOf":${TURNS}}`,
+      '{"anyOf":[{},{}]}',
+    ],
+    ['no type', `{"anyOf":${TURNS}}`, '{"anyOf":[{},{}]}'],
+  ])('a field that has a choice and beside it %s declares it in each branch', (_, field, shown) => {
+    const schema = `{"type":"object","required":["v"],"properties":{"v":${field}}}`
+    for (const help of [true, false])
+      expect(paramsOf(schema, help)).toContain(`"required":["v"],"properties":{"v":${shown}}`)
+  })
+
+  it('the type beside a choice reaches the choices inside it, and the choice folded to one type', () => {
+    const choice = `{"type":"object","anyOf":[{"anyOf":${TURNS}},{"$ref":"#/$defs/x"}]}`
+    const field = (schema: string) =>
+      `{"type":"object","required":["v"],"properties":{"v":${schema}}}`
+    expect(paramsOf(field(choice), false)).toContain(
+      `"v":{"anyOf":[{"anyOf":[${OBJECT},${OBJECT}]},${OBJECT}]}`,
+    )
+    expect(paramsOf(field(choice), true)).toContain(`"v":${OBJECT}`)
+    const listed = `{"type":"array","items":{"type":"object",${PLACES},"anyOf":${TURNS}}}`
+    expect(paramsOf(field(field(listed)), true)).not.toContain('{}')
+  })
+
+  it.each([
+    ['a choice beside its type', `{"type":"object",${PLACES},"anyOf":${TURNS}}`],
+    ['a choice alone', `{"anyOf":${TURNS}}`],
+    ['nothing', '{}'],
+    ['a name for what is written elsewhere', '{"$ref":"#/$defs/open"}'],
+  ])('the parameters of a command are an object, where their schema writes %s', (_, schema) => {
+    for (const help of [true, false]) expect(paramsOf(schema, help)).toBe(OBJECT)
+  })
+
+  it('folded to one type, a branch with fields is an object, and a branch of words and numbers is anything', () => {
+    const folded = (one: string) =>
+      paramsOf(
+        `{"type":"object","required":["v"],"properties":{"v":{"anyOf":[${one},{"type":"object","properties":{"b":{}}}]}}}`,
+        true,
+      )
+    expect(folded('{"properties":{"a":{"type":"string"}}}')).toContain(`"v":${OBJECT}`)
+    expect(folded('{"enum":["a",1]}')).toContain('"v":{}')
+    expect(folded('{"type":["string","null"]}')).toContain('"v":{}')
+    expect(folded('{"enum":[{"a":1},"a"]}')).toContain('"v":{}')
   })
 
   it('maintains wrapped menu-to-schema top-level field isomorphism across 320 generated command tables', () => {
