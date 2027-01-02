@@ -1,8 +1,7 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import type { ChangeFeed } from '@omne-harness/access-cordis-contract'
-import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { IM_CHANGES } from '@omne-harness/im-access'
-import { providersFor } from '@omne-harness/im-cordis-contract/cordis'
 import { imPersistenceParticipant, type ImLocalApplication } from '@omne-harness/im-local'
 import { createImLocalPlugin } from '@omne-harness/im-local/cordis'
 import { createPerson } from '@omne-harness/im-cards'
@@ -14,21 +13,7 @@ import type { Holding } from './holding.ts'
 import type { ImHost } from './host.ts'
 import { createNotices } from './notices.ts'
 import { createOpens } from './opens.ts'
-
-const platformsOf = (ctx: Context, tenant: string) =>
-  providersFor((ctx.get(dynamisKey) as DynamisService).registry(), tenant)
-
-/** Tells when a platform of this tenant came, went, or came in the place of another; nothing else on the registry is told. */
-function watchPlatforms(ctx: Context, tenant: string, changed: () => void): () => void {
-  const now = () => platformsOf(ctx, tenant).map(({ provider }) => provider)
-  let last = now()
-  return ctx.on('dynamis-cordis/changed', () => {
-    const next = now()
-    if (next.length === last.length && next.every((each, at) => each === last[at])) return
-    last = next
-    changed()
-  })
-}
+import { platformsOf, watchPlatforms } from './platforms.ts'
 
 /** The provider of the IM, one for every tenant. Session and Notification are looked up at each use: while one is away, what needs it answers that it is. */
 export const imCore = (
@@ -72,6 +57,7 @@ export const imCore = (
           isOfDeployment: (tenant, platform) =>
             platforms(tenant).some(each => each.platform === platform && each.ofDeployment),
         },
+        services: host.services(ctx),
         person: given =>
           createPerson({ ...given, bindings: host.bindings(ctx), cards: host.cards(ctx) }),
         platforms: tenant =>

@@ -525,6 +525,7 @@ function publishRefusal(
 
 const SOURCES = 'notification.sources'
 const BROUGHT: Readonly<Record<Brings, string>> = {
+  leave: 'what the user let it do unasked',
   source: 'a notification source',
   code: 'code that runs',
   data: 'only data',
@@ -549,12 +550,41 @@ async function broughtBy({ source, scope, faces }: Ready, asked: Bringing): Prom
   return code.length > 0 ? 'code' : 'data'
 }
 
+/** Whether a person opened on this asset what only a person may open; undefined when that cannot be told. */
+async function isLetThrough(
+  { source }: Ready,
+  asset: Readonly<{ category: string; name: string }>,
+): Promise<boolean | undefined> {
+  const read = await settle(async () => source.settings()?.list(asset))
+  if (read === undefined || read === 'unavailable' || read === 'denied') return undefined
+  if (read === 'not-held') return false
+  if (read.some(({ kind }) => kind === 'unsettled')) return undefined
+  return read.some(
+    item =>
+      item.kind === 'ordinary' &&
+      item.writable === 'by-person' &&
+      item.effective.kind === 'set' &&
+      item.effective.value === true,
+  )
+}
+
 async function understated(
   ready: Ready,
   brings: Brings | undefined,
   asked: Bringing,
 ): Promise<Answer | undefined> {
-  if (brings === undefined || brings === 'source') return undefined
+  if (asked.change === 'publish' && brings !== 'leave') {
+    const { category, capability } = asked
+    const standing = await isLetThrough(ready, { category, name: capability.name })
+    if (standing === undefined) return silent()
+    if (standing)
+      return wrong(
+        'brings',
+        brings,
+        `the user let this ${category} do something unasked, and that would go on for what you publish: it takes "leave", and the user is asked first`,
+      )
+  }
+  if (brings === undefined || brings === 'source' || brings === 'leave') return undefined
   const actual = await broughtBy(ready, asked)
   if (BRINGS.indexOf(brings) <= BRINGS.indexOf(actual)) return undefined
   return wrong(

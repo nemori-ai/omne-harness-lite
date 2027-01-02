@@ -49,9 +49,12 @@ export function createHearing(deps: Deps, register: Register) {
   async function taken(
     tenant: string,
     on: HeardOn,
-    heard: Heard,
+    said: Heard,
     cursor: string | null,
   ): Promise<void> {
+    // A clock that runs ahead there would have it wait for its own time to come.
+    const now = clock.now()
+    const heard = said.at > now ? { ...said, at: now } : said
     const { account } = on.use
     const first = threadKey(account, heard, null)
     // Named in the open of a room, somebody opens a thread there; their next word may hang on it or not.
@@ -77,7 +80,6 @@ export function createHearing(deps: Deps, register: Register) {
     throw new NotTaken()
   }
 
-  /** Whose words they are, and what else than words they may be. */
   async function speakerOf(
     tenant: string,
     { use, boundAs }: HeardOn,

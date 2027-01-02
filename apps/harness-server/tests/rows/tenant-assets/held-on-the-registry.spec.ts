@@ -128,6 +128,7 @@ describe('what the release brings is on the points of the categories', () => {
             'deep-research',
             'examiner',
             'general-purpose',
+            'im-reply',
             'research-designer',
             'research-reader',
             'work',
@@ -138,6 +139,7 @@ describe('what the release brings is on the points of the categories', () => {
           named('skill', [
             'browser-use',
             'computer-use',
+            'connect-im',
             'connect-service',
             'connect-source',
             'deep-research',

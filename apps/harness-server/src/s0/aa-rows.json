@@ -192,7 +192,8 @@
         "sessionModesInstallation",
         "tenantDomainRegistration",
         "tenantRegistrations",
-        "tenantDomainScannerPrincipal"
+        "tenantDomainScannerPrincipal",
+        "definitionMappings"
       ]
     },
     {
@@ -1503,6 +1504,12 @@
           "scenario": "—"
         },
         {
+          "name": "inHand",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "known",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1510,6 +1517,12 @@
         },
         {
           "name": "leased",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "left",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

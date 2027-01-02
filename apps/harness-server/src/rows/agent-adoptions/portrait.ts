@@ -26,6 +26,7 @@ import { registrantOf, releaseCurrentDefinitions } from '../../entry/tool-releas
 import { SKILLS_SEGMENT } from '../adoption-sources/residents.ts'
 import { sessionSkillsKey } from '../skills/session-skills.ts'
 import { toolThere } from './definition-effect.ts'
+import { definitionRulesOf } from './definition-rules.ts'
 import type { DefinitionReading } from './definition-mappings.ts'
 import { TOOL_CATEGORY } from './entry.ts'
 
@@ -163,7 +164,8 @@ export function agentPortraitOf(
         endpoints: namesOf(mcpEndpointGates.category).length,
         target: JSON.stringify(targetOf(definitionListing(definition))),
       }
-      return { definition, references, titles, texts }
+      const rules = await definitionRulesOf(ctx, tenant.value, definition, held)
+      return { definition, references, titles, texts, ...(rules === undefined ? {} : { rules }) }
     },
   })
 }

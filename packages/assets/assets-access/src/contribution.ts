@@ -176,7 +176,18 @@ function viewOf(view: SettingView): WireView {
     case 'ordinary':
       return { ...head, ...ordinaryOf(view) }
     case 'permission':
-      return { ...head, ...permissionOf(view) }
+      return {
+        ...head,
+        ...permissionOf(view),
+        ...(view.unasked === undefined
+          ? {}
+          : {
+              unasked: view.unasked.map(({ by, target }) => ({
+                by,
+                ...(target === undefined ? {} : { target }),
+              })),
+            }),
+      }
     case 'secret':
       return {
         ...head,

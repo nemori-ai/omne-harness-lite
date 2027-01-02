@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { evaluatePermission, type PermissionConstraint } from '@omne-harness/permissions'
-import { readAgentPermissionConstraint } from '../../../src/rows/governance/agent-permission-bound.ts'
+import {
+  readAgentPermissionConstraint,
+  superiorConstraints,
+} from '../../../src/rows/governance/agent-permission-bound.ts'
 import { permissionFixture } from './permission-fixture.ts'
 import { brought, candidateOf } from '../adoptions/definitions.ts'
 import { access, deployed, withLiveTree } from '../adoptions/support.ts'
@@ -38,8 +41,11 @@ describe('exact adopted Agent definition permission constraint', () => {
         definition: fixture.released.definition,
       }),
     )
-    expect(value).toMatchObject({ kind: 'available', effect: { kind: 'bound', allowedSet: [] } })
-    expect(evaluate(value)).toMatchObject({ kind: 'denied', reason: 'empty-bound' })
+    expect(value.constraint).toMatchObject({
+      kind: 'available',
+      effect: { kind: 'bound', allowedSet: [] },
+    })
+    expect(evaluate(value.constraint)).toMatchObject({ kind: 'denied', reason: 'empty-bound' })
   })
   it.each([
     { label: 'no author restriction', bounds: undefined },
@@ -57,13 +63,13 @@ describe('exact adopted Agent definition permission constraint', () => {
         definition: fixture.released.definition,
       }),
     )
-    expect(value).toMatchObject({
+    expect(value.constraint).toMatchObject({
       kind: 'available',
       effect: { allowedSet: ['blocked', 'review', 'trusted'] },
     })
-    expect(evaluate(value)).toMatchObject({ kind: 'effective', value: 'trusted' })
+    expect(evaluate(value.constraint)).toMatchObject({ kind: 'effective', value: 'trusted' })
     fixture.current.evaluation.requiredConstraintIds = ['agent-definition']
-    fixture.current.evaluation.constraints = [value]
+    fixture.current.evaluation.constraints = [value.constraint]
     fixture.pick('blocked')
     expect(evaluatePermission(fixture.current.evaluation)).toMatchObject({ kind: 'denied' })
   })
@@ -78,8 +84,8 @@ describe('exact adopted Agent definition permission constraint', () => {
         definition: fixture.released.definition,
       }),
     )
-    expect(value.kind).toBe('unavailable')
-    expect(evaluate(value)).toMatchObject({ kind: 'unavailable' })
+    expect(value.constraint.kind).toBe('unavailable')
+    expect(evaluate(value.constraint)).toMatchObject({ kind: 'unavailable' })
   })
 
   it('does not discard an unsupported author value to turn the bound into no restriction', async () => {
@@ -94,8 +100,8 @@ describe('exact adopted Agent definition permission constraint', () => {
           definition: fixture.released.definition,
         }),
     )
-    expect(value.kind).toBe('unavailable')
-    expect(evaluate(value)).toMatchObject({ kind: 'unavailable' })
+    expect(value.constraint.kind).toBe('unavailable')
+    expect(evaluate(value.constraint)).toMatchObject({ kind: 'unavailable' })
   })
 
   it('converts a failed owner read to unavailable without publishing its exception', async () => {
@@ -110,7 +116,59 @@ describe('exact adopted Agent definition permission constraint', () => {
       scope: fixture.action.request.scope,
       definition: fixture.released.definition,
     })
-    expect(value.kind).toBe('unavailable')
+    expect(value.constraint.kind).toBe('unavailable')
     expect(JSON.stringify(value)).not.toContain('private-source-detail')
+  })
+})
+
+describe('the bounds of the sessions above', () => {
+  const gateOf = (fixture: ReturnType<typeof permissionFixture>) => ({
+    scope: fixture.action.request.scope,
+    definition: fixture.released.definition,
+  })
+  const above = (name: string, allowedSet?: readonly string[]) => ({
+    adoption: candidateOf(name),
+    definition: {
+      category: 'AgentDefinition' as const,
+      name,
+      type: 'master' as const,
+      summary: 'Works.',
+      references: [],
+      attributes: [],
+      ...(allowedSet === undefined ? {} : { permissionBounds: [{ ...bound, allowedSet }] }),
+    },
+  })
+  const judged = (superiors: Parameters<typeof superiorConstraints>[0]) => {
+    const fixture = permissionFixture()
+    fixture.pick('trusted')
+    const constraints = [...superiorConstraints(superiors, gateOf(fixture))]
+    fixture.current.evaluation.constraints = constraints
+    const { declaration } = fixture.current.evaluation
+    if (declaration.kind !== 'available') throw new Error('the gate is not declared')
+    declaration.definition.comparison = {
+      strictOrder: ['blocked', 'review', 'trusted'],
+      distances: [
+        [0, 1, 2],
+        [1, 0, 1],
+        [2, 1, 0],
+      ],
+    }
+    fixture.current.evaluation.requiredConstraintIds = constraints.map(({ id }) => id)
+    return evaluatePermission(fixture.current.evaluation)
+  }
+
+  it('all hold, each under a name of its own, however far above and whatever lies between', () => {
+    expect(judged([])).toMatchObject({ kind: 'effective', value: 'trusted' })
+    expect(judged([above('alpha')])).toMatchObject({ kind: 'effective', value: 'trusted' })
+    const far = [above('alpha'), above('beta', ['blocked', 'review'])]
+    expect(judged(far)).toMatchObject({ kind: 'effective', value: 'review' })
+    expect(judged([above('alpha', ['review']), above('beta', ['trusted'])])).toMatchObject({
+      kind: 'denied',
+      reason: 'empty-bound',
+    })
+  })
+
+  it('are unavailable, and not taken as none, when those above cannot be read', () => {
+    expect(judged(undefined)).toMatchObject({ kind: 'unavailable' })
   })
 })

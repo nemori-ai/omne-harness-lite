@@ -1,5 +1,6 @@
 import type { PermissionUpperBound } from '@omne-harness/permissions'
 import type { DefaultModel, Inheritance } from './inheritance.ts'
+import type { LetThroughRequest } from './let-through.ts'
 
 export const ATTRIBUTE_ITEMS = [
   'first_token_wait_limit',
@@ -53,6 +54,7 @@ export type AgentDefinition = {
   readonly attributes: readonly AttributeDeclaration[]
   readonly instructions?: readonly InstructionSection[]
   readonly permissionBounds?: readonly PermissionUpperBound[]
+  readonly letThrough?: readonly LetThroughRequest[]
   /** The loop a session of this definition runs when it selects none; the official loop when not written. */
   readonly defaultLoop?: string
   /** The loops a session of this definition may run; not written, any loop that fits. */

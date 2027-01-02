@@ -11,7 +11,7 @@ import {
 const bytes = (text: string): number => new TextEncoder().encode(text).length
 /** The line of usage the extensions tool puts first. */
 const USAGE =
-  'Usage: OmneExtensions {"command": "publish", "params": {id, category, name, dir?, data?, brings?=source|code|data}}'
+  'Usage: OmneExtensions {"command": "publish", "params": {id, category, name, dir?, data?, brings?=leave|source|code|data}}'
 const HEAD = 'done OmneExtensions help publish'
 
 /** The lines of the first answer of help on a category, as the extensions tool puts them together. */
@@ -35,6 +35,17 @@ describe('the first look at a category is given whole', () => {
     const shape = agentBodyContract().shape as Shape
     const look = firstLook('AgentDefinition', agentDefinitionCategoryDisplay, shape)
     expect(bytes(`${HEAD}\n${look}`)).toBeLessThanOrEqual(4096)
+  })
+
+  it('shows how a gate is written where a definition names one', () => {
+    const look = firstLook(
+      'AgentDefinition',
+      agentDefinitionCategoryDisplay,
+      agentBodyContract().shape as Shape,
+    )
+    expect(look).toMatch(
+      /^letThrough: \[\{ capabilityId: tool\.Files, enforcementKey: tool\.read \}\].*permissionBounds: the same with allowedSet/mu,
+    )
   })
 
   it('fits a loop definition in 5 KB less what the tool keeps free', () => {

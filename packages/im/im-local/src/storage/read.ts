@@ -14,6 +14,8 @@ import {
   exchangeOf,
   goingOn,
   heeds,
+  jobOf,
+  jobsOf,
   openedOf,
   owingAt,
   page,
@@ -44,6 +46,8 @@ const READS = {
   opened: openedOf,
   answering,
   answered,
+  job: jobOf,
+  jobs: jobsOf,
   owing: owingAt,
 } as const
 export type ReadName = keyof typeof READS

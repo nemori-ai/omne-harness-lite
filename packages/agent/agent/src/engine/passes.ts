@@ -78,6 +78,8 @@ export async function chainMembers<P>(
     : succeed(chain.ok.members.map(member => JSON.stringify(member)))
 }
 
+const NONE = succeed([])
+
 /** Every member the definition, the tenant and the assembly give at this place, read once. */
 export async function openChain<P>(
   ports: PassPorts<P>,
@@ -86,8 +88,8 @@ export async function openChain<P>(
   pass: PassAt,
 ): Promise<Outcome<ExtensionChain, Failure>> {
   const { principal, tenant } = at
-  const resolved = await ports.adoptions.resolve({ principal, tenant, adoption: definition })
-  if ('failure' in resolved) return resolved
+  const named = (await ports.adoptions.named?.({ principal, tenant, adoption: definition })) ?? NONE
+  if ('failure' in named) return named
   const { position, dimension, purpose } = pass
   const where = { ...at, position, dimension, purpose }
   const enabled =
@@ -100,10 +102,7 @@ export async function openChain<P>(
   if ('failure' in system) return system
   const members = distinct(
     membersAt(pass, {
-      definition: (resolved.ok.extensions ?? []).map(declaration => ({
-        declaration,
-        implementation: definition,
-      })),
+      definition: named.ok,
       tenant: enabled.ok.members,
       system: system.ok,
     }),

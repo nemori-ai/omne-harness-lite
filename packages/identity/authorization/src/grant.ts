@@ -5,7 +5,14 @@ export type GrantLayer = 'tenant' | 'session'
 export type GateRef = Readonly<{ capability: string; key: string; target?: string }>
 
 export type GrantRef =
-  | Readonly<{ via: 'verdict'; layer: GrantLayer; holder: string; gate: GateRef; revision: string }>
+  | Readonly<{
+      via: 'verdict'
+      layer: GrantLayer
+      holder: string
+      gate: GateRef
+      revision: string
+      through?: string
+    }>
   | Readonly<{ via: 'session-grant'; holder: string; gate: GateRef; source: DurableEvidence }>
   | Readonly<{ via: 'once'; holder: string; source: DurableEvidence }>
   | Readonly<{ via: 'skip-ask'; holder: string; source: DurableEvidence }>
@@ -48,14 +55,17 @@ const plainGate = shaped({ capability: text, key: text })
 const targetGate = shaped({ capability: text, key: text, target: text })
 const gate: Check = value => plainGate(value) || targetGate(value)
 const evidence = shaped({ owner: text, record: text, revision: text, digest: text })
+const verdict = {
+  via: oneOf('verdict'),
+  layer: oneOf('tenant', 'session'),
+  holder: text,
+  gate,
+  revision: text,
+}
+const plainVerdict = shaped(verdict)
+const throughVerdict = shaped({ ...verdict, through: text })
 const GRANTS: Readonly<Record<GrantRef['via'], Check>> = {
-  verdict: shaped({
-    via: oneOf('verdict'),
-    layer: oneOf('tenant', 'session'),
-    holder: text,
-    gate,
-    revision: text,
-  }),
+  verdict: value => plainVerdict(value) || throughVerdict(value),
   'session-grant': shaped({ via: oneOf('session-grant'), holder: text, gate, source: evidence }),
   once: shaped({ via: oneOf('once'), holder: text, source: evidence }),
   'skip-ask': shaped({ via: oneOf('skip-ask'), holder: text, source: evidence }),

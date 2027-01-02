@@ -116,9 +116,10 @@ describe('the definitions port over the definition table (AG-63)', () => {
   it('gives a definition the tenant holds as held, with no initial selection when the table has none', async () => {
     const { initialModelSelection: _, ...rest } = OFFICIAL_ENTRY
     const entry = { ...rest, candidate: adoption('@omne-harness/assets', 'reviewer') }
-    const read = await reading(
-      found(entry, { definition: { name: 'reviewer' }, extensions: [] }),
-    ).port.named(TENANT, 'reviewer')
+    const read = await reading(found(entry, { definition: { name: 'reviewer' } })).port.named(
+      TENANT,
+      'reviewer',
+    )
     if (read.kind !== 'found') throw new Error(read.kind)
     expect(read.definition.source).toBe('held')
     expect('initialModelSelection' in read.definition.runtime).toBe(false)

@@ -2437,10 +2437,14 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
   })
   const store = w.options.storage
   let reads = 0
+  let commits = 0
   const base: SqlStorage = {
     database: store.database,
     registerCombination: input => store.registerCombination(input),
-    commit: (input, options) => store.commit(input, options),
+    commit(input, options) {
+      commits += 1
+      return store.commit(input, options)
+    },
     query: identity => store.query(identity),
     read(input, options) {
       reads += 1
@@ -2448,6 +2452,8 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
     },
   }
   let armed = beforeHeldCommit
+  let isRefusing = false
+  let plans = 0
   const storage: SqlStorage = {
     database: base.database,
     registerCombination: input => base.registerCombination(input),
@@ -2459,6 +2465,10 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
       ) {
         armed = undefined
         await run(world)
+      }
+      if (input.identity.operation === 'harness.held-settings-plan') {
+        plans += 1
+        if (isRefusing) return { kind: 'rolled_back', responses: [] } as never
       }
       return base.commit(input, options)
     },
@@ -2576,6 +2586,11 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
     expect(await settle()).toBe(true)
     return reads - before
   }
+  async function costOf<T>(run: () => Promise<T>) {
+    const before = [reads, commits] as const
+    const answer = await run()
+    return { answer, cost: [reads - before[0], commits - before[1]] }
+  }
   const rows = async () => {
     const all = { ...item('enabled'), scope: { kind: 'asset' as const }, after: null, limit: 100 }
     const listed = await face.list(all)
@@ -2605,6 +2620,12 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
     revision,
     settle,
     readsToSettle,
+    costOf,
+    /** What the write of a held asset plans: one for a change, two for a move, one for a move refused. */
+    plans: () => plans,
+    refuseMoves(refuses: boolean) {
+      isRefusing = refuses
+    },
     rows,
     warnings,
     layersOfOne,
@@ -2616,13 +2637,39 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
 type HeldGadget = Awaited<ReturnType<typeof heldGadget>>
 
 describe('the ordinary settings of an asset that no release governs (#1390)', () => {
-  it('a version that declares its settings anew takes over what the tenant stored; until then its own rows say so, and the others are listed', async () => {
-    const { face, item, publish, set, settle, rows, warnings } = await heldGadget()
+  it('a version that declares its settings anew takes over what the tenant stored as the settings are next read: none of the tenant goes unread for it', async () => {
+    const { face, item, publish, set, settle, rows, warnings, plans } = await heldGadget()
     const others = (await rows()).filter(
       row => row.owner.kind === 'asset' && row.owner.name !== 'one',
     )
     expect(others.length).toBeGreaterThan(0)
     expect(await set('enabled', 'before', true)).toMatchObject({ kind: 'written' })
+    const before = plans()
+    await publish('gadget-publish-2', '{"v":2}')
+    const [listed, ...alongside] = await Promise.all([rows(), rows(), rows(), rows()])
+    for (const each of alongside) expect(each).toEqual(listed)
+    expect(listed.filter(row => row.owner.kind === 'asset' && row.owner.name !== 'one')).toEqual(
+      others,
+    )
+    expect(listed.filter(({ kind }) => kind === 'unsettled')).toEqual([])
+    expect(await face.describe(item('enabled'))).toMatchObject({
+      item: { effective: { value: { kind: 'set', value: true } } },
+    })
+    expect(plans() - before).toBe(2)
+    expect(await settle()).toBe(true)
+    expect(warnings).toEqual([])
+  })
+
+  it('one that could not be moved says so in its own rows, the others are listed, and reading it again neither tries nor reads more', async () => {
+    const { face, item, publish, set, settle, rows, plans, costOf, refuseMoves } =
+      await heldGadget()
+    await set('enabled', 'before', true)
+    const settled = await costOf(rows)
+    const others = settled.answer.filter(
+      row => row.owner.kind === 'asset' && row.owner.name !== 'one',
+    )
+    refuseMoves(true)
+    const before = plans()
     await publish('gadget-publish-2', '{"v":2}')
     const listed = await rows()
     expect(listed.filter(row => row.owner.kind === 'asset' && row.owner.name !== 'one')).toEqual(
@@ -2632,6 +2679,8 @@ describe('the ordinary settings of an asset that no release governs (#1390)', ()
       'enabled',
       'mode',
     ])
+    expect(plans() - before).toBe(1)
+    expect((await costOf(rows)).cost).toEqual(settled.cost)
     expect(await face.describe(item('enabled'))).toMatchObject({
       item: {
         kind: 'unsettled',
@@ -2643,13 +2692,12 @@ describe('the ordinary settings of an asset that no release governs (#1390)', ()
       item: { kind: 'unsettled', shown: { kind: 'permission', effective: { kind: 'undeclared' } } },
     })
     expect(await set('enabled', 'while-unsettled', false)).toEqual({ kind: 'conflict' })
+    expect(plans() - before).toBe(1)
     expect(await settle()).toBe(true)
     expect((await rows()).filter(({ kind }) => kind === 'unsettled')).toEqual([])
     expect(await face.describe(item('enabled'))).toMatchObject({
       item: { effective: { value: { kind: 'set', value: true } } },
     })
-    expect(await settle()).toBe(true)
-    expect(warnings).toEqual([])
   })
 
   it('a tenant that holds more than one read takes has its values carried over all the same', async () => {
@@ -2696,22 +2744,25 @@ describe('the ordinary settings of an asset that no release governs (#1390)', ()
   })
 
   it('whoever decides by the settings is told they are unknown while one is unsettled, not given them without it', async () => {
-    const { item, publish, set, assetSettings } = await heldGadget()
+    const { item, publish, set, assetSettings, refuseMoves } = await heldGadget()
     const { tenant } = item('enabled')
     const settings = assetSettings()
     const asked = { tenant, asset: { category: 'gadget', name: 'one' } }
     await set('enabled', 'before', true)
     expect(await settings.items(asked)).toHaveLength(3)
+    refuseMoves(true)
     await publish('gadget-publish-2', '{"v":2}')
     expect(await settings.items(asked)).toBe('unknown')
     expect(await settings.rows(asked)).toHaveLength(3)
   })
 
   it('what was set can be cleared while it is unsettled, and not on a revision that moved on', async () => {
-    const { face, item, publish, set, clear, revision } = await heldGadget()
+    const { face, item, publish, set, clear, revision, refuseMoves } = await heldGadget()
     await set('enabled', 'before', true)
+    refuseMoves(true)
     await publish('gadget-publish-2', '{"v":2}')
     const at = await revision('enabled')
+    refuseMoves(false)
     expect(
       await face.clear({ ...item('enabled'), operation: 'stale', expectedRevision: '0' }),
     ).toEqual({ kind: 'conflict' })

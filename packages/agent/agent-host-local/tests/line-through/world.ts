@@ -810,7 +810,6 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
       name: 'assistant',
       references: (options.loops ?? defaultLoops()).references(),
     } as never,
-    extensions: [],
   })
   const clock = createManualAgentClock('2026-01-01T00:00:00Z')
   const handoff = createScriptedMessageHandoff<unknown>()

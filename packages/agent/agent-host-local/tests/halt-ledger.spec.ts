@@ -43,6 +43,15 @@ describe('the halts of an execution at one step', () => {
     })
   })
 
+  it('says the words of the last halt, where it has some', () => {
+    const ledger = createHaltLedger({ limit: 2, capacity: 8 })
+    ledger.record(execution('a'), halt(1))
+    ledger.record(execution('a'), { ...halt(1), said: 'it names the check gate' })
+    expect(ledger.refusal(execution('a'))?.reason).toBe(
+      'halted 2 times at step-1 on invalid: it names the check gate',
+    )
+  })
+
   it('counts the halts of closing apart from the halts of advancing at the same step', () => {
     const ledger = createHaltLedger({ limit: 2, capacity: 8 })
     ledger.record(execution('a'), halt(2))

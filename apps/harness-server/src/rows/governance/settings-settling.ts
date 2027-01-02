@@ -7,6 +7,7 @@ import {
 import type {
   AssetTarget,
   SettingDefinitions,
+  SettingsDefinitionRef,
   SettingsRebase,
   SettingsState,
   SettingsTarget,
@@ -94,19 +95,27 @@ async function settleOne(
   return rebased.kind === 'undecided' ? 'again' : 'settled'
 }
 
+export type SeenUnsettled = Readonly<{
+  target: SettingsTarget
+  declared: SettingsDefinitionRef
+  revision: number
+}>
+const keyOf = ({ target, declared, revision }: SeenUnsettled) =>
+  canonicalText([target, declared, revision])
+const keyIn = ({ stored, ...each }: UnsettledSettings) =>
+  keyOf({ ...each, revision: stored.state.revision })
+
 const AT_ONCE = 64
 type Found = Readonly<{ unsettled: readonly UnsettledSettings[]; whole: boolean }>
 
 // What changes between two batches is left to the pass its change asks for, and the store judges each move again as it commits.
-async function unsettledOf({ releaseSettings, held }: Settling): Promise<Found> {
-  const once = await releaseSettings.unsettled([])
-  if (once === 'unknown') return { unsettled: [], whole: false }
-  if (once !== 'unfit') return { unsettled: once, whole: true }
-  const targets = await held()
-  if (targets === 'unknown') return { unsettled: [], whole: false }
+async function unsettledAmong(
+  { releaseSettings }: Settling,
+  targets: readonly SettingsTarget[],
+): Promise<Found> {
   const found: UnsettledSettings[] = []
   let whole = true
-  const batches: (readonly AssetTarget[])[] = []
+  const batches: (readonly SettingsTarget[])[] = []
   for (let at = 0; at < targets.length; at += AT_ONCE) batches.push(targets.slice(at, at + AT_ONCE))
   for (let batch = batches.shift(); batch !== undefined; batch = batches.shift()) {
     const read = await releaseSettings.unsettled(batch)
@@ -118,6 +127,14 @@ async function unsettledOf({ releaseSettings, held }: Settling): Promise<Found> 
   return { unsettled: found, whole }
 }
 
+async function unsettledOf(given: Settling): Promise<Found> {
+  const once = await given.releaseSettings.unsettled([])
+  if (once === 'unknown') return { unsettled: [], whole: false }
+  if (once !== 'unfit') return { unsettled: once, whole: true }
+  const targets = await given.held()
+  return targets === 'unknown' ? { unsettled: [], whole: false } : unsettledAmong(given, targets)
+}
+
 /** One way for every asset a tenant holds, whatever its category and whether it is enabled; an independent target is moved by whoever opens it. */
 export function settingsSettling(given: Settling) {
   const earlier = rememberingDeclarations(given.previous)
@@ -126,10 +143,16 @@ export function settingsSettling(given: Settling) {
   let waits = false
   let closed = false
   const again = unendedAgain(() => changed())
+  // Those an attempt left unsettled: a read asks for none of them again, the retries above do.
+  const left = new Set<string>()
+  const inHand = new Map<string, Promise<void>>()
 
   async function settle(each: UnsettledSettings, asked: boolean): Promise<Ended> {
     const ended = await settleOne(input, each, asked)
-    if (ended === 'settled') earlier.forget(each)
+    if (ended === 'settled') {
+      earlier.forget(each)
+      left.delete(keyIn(each))
+    } else left.add(keyIn(each))
     return ended
   }
   async function settleAll(): Promise<boolean> {
@@ -138,7 +161,11 @@ export function settingsSettling(given: Settling) {
       input.warn(
         `the stored settings of tenant ${input.tenantRef} could not all be read to settle them`,
       )
-    if (whole) earlier.keepOnly(unsettled)
+    if (whole) {
+      earlier.keepOnly(unsettled)
+      const keys = new Set(unsettled.map(keyIn))
+      for (const key of left) if (!keys.has(key)) left.delete(key)
+    }
     let isOver = whole
     for (const each of unsettled) {
       if (closed) return false
@@ -147,7 +174,6 @@ export function settingsSettling(given: Settling) {
     return isOver
   }
 
-  /** False while another try could move something. */
   function pass(): Promise<boolean> {
     const mine = running.then(async () => {
       waits = false
@@ -162,6 +188,20 @@ export function settingsSettling(given: Settling) {
     running = mine
     return mine
   }
+  async function settleSeen(seen: readonly SeenUnsettled[]): Promise<void> {
+    if (closed) return
+    try {
+      const found = await unsettledAmong(
+        input,
+        seen.map(({ target }) => target),
+      )
+      if (!found.whole) for (const each of seen) left.add(keyOf(each))
+      for (const each of found.unsettled) if (!closed) await settle(each, false)
+    } catch (error) {
+      for (const each of seen) left.add(keyOf(each))
+      input.warn(`settling the stored settings of ${input.tenantRef} threw: ${String(error)}`)
+    }
+  }
   function changed(): void {
     if (waits || closed) return
     waits = true
@@ -170,7 +210,19 @@ export function settingsSettling(given: Settling) {
   return {
     pass,
     changed,
-    /** One target, because a person asked. */
+    /** Settles what a read came upon, those in hand by the attempt under way; false where none is worth one, nor another read. */
+    async settleFor(seen: readonly SeenUnsettled[]): Promise<boolean> {
+      const waiting = closed ? [] : seen.filter(each => !left.has(keyOf(each)))
+      const fresh = waiting.filter(each => !inHand.has(keyOf(each)))
+      if (fresh.length > 0) {
+        const mine = running.then(() => settleSeen(fresh))
+        running = mine
+        for (const each of fresh) inHand.set(keyOf(each), mine)
+        void mine.then(() => fresh.forEach(each => inHand.delete(keyOf(each))))
+      }
+      await Promise.all(waiting.map(each => inHand.get(keyOf(each))))
+      return waiting.length > 0
+    },
     async settle(target: SettingsTarget): Promise<void> {
       const found = await input.releaseSettings.unsettled([target])
       if (typeof found !== 'string') for (const each of found) await settle(each, true)

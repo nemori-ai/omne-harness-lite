@@ -42,7 +42,6 @@ class Adoptions extends AgentAdoptionsService<unknown> {
         attributes: [],
         references: ['Files', 'Shell'].map(name => ({ capability: { category: 'tool', name } })),
       },
-      extensions: [],
     })
 }
 

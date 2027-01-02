@@ -76,7 +76,10 @@ type UnsettledFacts = Readonly<{
 export type SettingView = SettingHead &
   (
     | OrdinaryFacts
-    | PermissionFacts
+    | (PermissionFacts &
+        Readonly<{
+          unasked?: readonly Readonly<{ by: string; target?: string }>[]
+        }>)
     | Readonly<{ kind: 'secret'; own: SecretState; official: SecretState; editable: Editable }>
     | UnsettledFacts
   )

@@ -24,6 +24,7 @@ class Basis:
     distances: tuple | None = UNIFORM
     strict_order: tuple = VALUES
     valid: bool = True
+    let_through: bool = False
 
 
 def governed_relation(basis, governed):
@@ -50,7 +51,24 @@ def governed_relation(basis, governed):
 
 
 def permission_relation(basis):
-    """Return all results permitted by set membership and dominance clauses."""
+    """Return all results permitted by set membership and dominance clauses.
+
+    What a person let through for the one who acts turns an effective result into the least strict
+    value, where every layer and bound admits that value and the session says nothing of its own.
+    It never turns a denied, an unavailable or an invalid result into another.
+    """
+    results = layered_relation(basis)
+    if not basis.let_through or basis.picks[3] is not None or basis.strict_order is None \
+            or basis.distances is None:
+        return results
+    widest = frozenset(v for v in VALUES
+                       if all(basis.strict_order.index(o) <= basis.strict_order.index(v) for o in VALUES))
+    return frozenset(
+        ('effective', value, result[2]) if result[0] == 'effective' and value in result[2] else result
+        for result in results for value in widest)
+
+
+def layered_relation(basis):
     if not basis.valid:
         return frozenset({('invalid-input',)})
     bounds = tuple(b for b in (basis.external,) + basis.locks if b is not None)

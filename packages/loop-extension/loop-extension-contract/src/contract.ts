@@ -46,7 +46,7 @@ export const loopExtensionCategoryDisplay: CategoryDisplay = Object.freeze({
     "name is the name it is published under. position is where it runs: one of Agent's points (execution_started, before_model_call, after_model_call, before_action, after_action, before_terminal, after_terminal), or a point a loop definition declares, written <loop>.<point>; the official loop default declares before_compaction, after_compaction and batch_ready.",
     'power is the most it may do there: observe, rewrite or veto. onError (optional) says what an error of the script means: ignore, record, or treat_as_veto for a veto.',
     'The script reads one JSON request from standard input: mode (fresh or replay) and input (position, subject, earlier). It writes one JSON output to standard output and exits 0: { "kind": "observed" }, or { "kind": "veto", "reason": "..." } where the power is veto. Anything else, a nonzero exit or a timeout is recorded as an error. It gets no way to call back into the system.',
-    'Holding one does not run it: after it is published, turn its setting run on. It then runs from the next time the loop passes its position, in every session of the tenant; turning run off stops it the same way. One a plugin carries runs while the plugin is enabled, and has no setting run: at one of the points of Agent it also needs the plugin to name session-content under server.needs and the person to allow that on the page of the plugin; until then its code is not called and it counts as having changed nothing, and the rest of the plugin works.',
+    'Holding one does not run it: after it is published, turn its setting run on. It then runs from the next time the loop passes its position, in every session of the tenant; turning run off stops it the same way. An agent definition can name it instead, in references with category loop-extension: then it runs for that agent alone, without run. With onlyWhereNamed: true it runs in no other way, and has no setting run. One a plugin carries runs while the plugin is enabled, and has no setting run: at one of the points of Agent it also needs the plugin to name session-content under server.needs and the person to allow that on the page of the plugin; until then its code is not called and it counts as having changed nothing, and the rest of the plugin works.',
   ].join('\n'),
 })
 
@@ -79,7 +79,7 @@ function placeText(position: ExtensionPosition): string {
 }
 
 function summaryOf(declaration: Declaration): AssetSummary {
-  const { position, power, implementation, onError } = declaration
+  const { position, power, implementation, onError, onlyWhereNamed } = declaration
   const how =
     implementation.kind === 'builtin'
       ? `内建：${implementation.builtinName}`
@@ -92,6 +92,7 @@ function summaryOf(declaration: Declaration): AssetSummary {
       { name: '干预力', text: POWER_TEXT[power] },
       { name: '实现', text: how },
       ...(onError === undefined ? [] : [{ name: '出错时', text: ERROR_TEXT[onError] }]),
+      ...(onlyWhereNamed === true ? [{ name: '管到谁', text: '只管点名它的 agent' }] : []),
     ],
   }
 }
@@ -281,6 +282,11 @@ const bodyShape: Shape = {
             optional: true,
           },
           unavailability: { shape: { kind: 'literal', values: ['skip', 'veto'] }, optional: true },
+          onlyWhereNamed: {
+            shape: { kind: 'boolean' },
+            optional: true,
+            says: 'it runs only for an agent whose definition names it',
+          },
         },
       },
     },
@@ -312,7 +318,10 @@ export function loopExtensionBodyContract(): SyncBodyContract {
         ],
       }
     },
-    settings: (body, context) => runSetting(judged(body, context).name),
+    settings(body, context) {
+      const { name, onlyWhereNamed } = judged(body, context)
+      return onlyWhereNamed === true ? null : runSetting(name)
+    },
     summarize: (body, context) => summaryOf(judged(body, context)),
     references(body, context) {
       judged(body, context)

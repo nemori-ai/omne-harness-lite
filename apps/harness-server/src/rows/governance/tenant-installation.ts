@@ -4,7 +4,12 @@ import type { GovernanceDefinitionSource } from '@omne-harness/governance-contra
 import type { GovernanceAdmissionGrant } from '@omne-harness/governance-local'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
 import { organizationCodec } from '@omne-harness/legal-identity'
-import type { AssetTarget, SettingDefinitions } from '@omne-harness/settings'
+import type {
+  AssetTarget,
+  SettingDefinitions,
+  SettingsBasis,
+  SettingsFailure,
+} from '@omne-harness/settings'
 import { createStandaloneSettingsOwner } from '@omne-harness/settings-local'
 import type { ReadUnavailableReason } from '@omne-harness/sql-contract'
 import type { CategoryGateTemplate } from '../../entry/category-gates.ts'
@@ -23,7 +28,7 @@ import {
 } from './tool-installation.ts'
 import { RELEASED_CATEGORIES } from '../../assets/released-assets.ts'
 import { previousDeclarations } from './earlier-declarations.ts'
-import { settingsSettling } from './settings-settling.ts'
+import { settingsSettling, type SeenUnsettled } from './settings-settling.ts'
 import { releaseProviderItems, withdrawDroppedProviders } from './release-provider-installation.ts'
 import type { ReleaseProvider } from '../../assets/model-providers.ts'
 import type {
@@ -182,6 +187,23 @@ function holdingsOf(options: InstalledTenantOptions): TenantAssetsAccess {
 
 type Assembly = ReturnType<typeof prepareTenantGovernanceWithSettings>
 
+const seenUnsettled = (read: SettingsBasis | SettingsFailure): readonly SeenUnsettled[] =>
+  'kind' in read
+    ? []
+    : read.views.flatMap(view =>
+        view.target.kind === 'asset' &&
+        view.state === undefined &&
+        view.unsettled.reason === 'definition_changed'
+          ? [
+              {
+                target: view.target,
+                declared: view.definitionRef,
+                revision: view.unsettled.stored.revision,
+              },
+            ]
+          : [],
+      )
+
 function settingsThrough(
   options: Pick<InstalledTenantOptions, 'independentSettings'>,
   {
@@ -198,7 +220,10 @@ function settingsThrough(
     async read(request) {
       await independentTargets.ensure(options.independentSettings())
       const targets = await Promise.all(request.targets.map(independentTargets.current))
-      return assembly.readSettings({ ...request, targets })
+      const first = await assembly.readSettings({ ...request, targets })
+      return (await held.settleFor(seenUnsettled(first)))
+        ? assembly.readSettings({ ...request, targets })
+        : first
     },
     async layersOf(target) {
       if (target.kind === 'independent')
