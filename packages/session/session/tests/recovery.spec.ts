@@ -442,6 +442,185 @@ describe('what a step of the recovery leaves when it fails', () => {
       },
     )
 
+    it.each(['inspect', 'detach', 'resume'] as const)(
+      '%s: a check that got no answer is made again after 1 and 5 seconds, then the scan asks',
+      async step => {
+        const { h } = await acceptedRun()
+        const asked = refusing[step](h, handedOver(h))
+        const elapse = async (milliseconds: number) => {
+          h.clock.controls.advance(milliseconds)
+          await settle()
+        }
+        await scan(h)
+        await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1))
+        await settle()
+        await elapse(999)
+        expect(asked).toHaveBeenCalledTimes(1)
+        await elapse(1)
+        await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(2))
+        await settle()
+        await elapse(4999)
+        expect(asked).toHaveBeenCalledTimes(2)
+        await elapse(1)
+        await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(3))
+        await settle()
+        await elapse(60_000)
+        expect(asked).toHaveBeenCalledTimes(3)
+      },
+    )
+
+    it('an Agent that comes up within a second has the Run back within that second, with no new attempt', async () => {
+      const { h, run } = await acceptedRun()
+      const agent = handedOver(h)
+      agent.resume.mockImplementationOnce(async () => passing)
+      await scan(h)
+      await vi.waitFor(() => expect(agent.resume).toHaveBeenCalledTimes(1))
+      await settle()
+      h.clock.controls.advance(1000)
+      await vi.waitFor(() => expect(agent.resume).toHaveBeenCalledTimes(2))
+      await settle()
+      h.clock.controls.advance(60_000)
+      await settle()
+      expect(agent.resume).toHaveBeenCalledTimes(2)
+      expect(ordinalOf(await activeRun(h))).toBe(ordinalOf(run) + 1)
+    })
+
+    it('a record that cannot be closed out takes nothing from a Run that gets no answer: each is counted and said by itself', async () => {
+      const { h } = await acceptedRun(patience)
+      const agent = handedOver(h)
+      const { transactions } = h.dependencies
+      const bind = transactions.bind.bind(transactions)
+      let isOver = true
+      transactions.bind = checked => {
+        const view = bind(checked)
+        return {
+          ...view,
+          async readWork(input) {
+            const work = await view.readWork(input)
+            return 'ok' in work && isOver ? { ok: { ...work.ok, run: { kind: 'none' } } } : work
+          },
+        }
+      }
+      const closed = vi.fn<AgentDrivePort['close']>(async () => passing)
+      h.drive.close = closed
+      const resumed = refusing.resume(h, agent)
+      for (let made = 1; made < LIMIT; made += 1) {
+        h.instance.takeUp(sessionRef(h))
+        await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(made))
+        await settle()
+      }
+      isOver = false
+      h.instance.takeUp(sessionRef(h))
+      await vi.waitFor(() => expect(resumed).toHaveBeenCalledTimes(1))
+      await settle()
+      expect(reported(h)).toEqual([])
+      for (const [made, delay] of [
+        [2, 1000],
+        [3, 5000],
+      ] as const) {
+        h.clock.controls.advance(delay)
+        await vi.waitFor(() => expect(resumed).toHaveBeenCalledTimes(made))
+        await settle()
+      }
+      expect(reported(h)).toEqual([['resume', 'still-owed']])
+      isOver = true
+      h.instance.takeUp(sessionRef(h))
+      await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(LIMIT))
+      await settle()
+      expect(reported(h)).toEqual([
+        ['resume', 'still-owed'],
+        ['close', 'still-owed'],
+      ])
+    })
+
+    describe('what was counted goes with what it was counted of', () => {
+      /** What the recovery reads of the session: its Run is there, or is over. */
+      const standing = (h: Harness) => {
+        const { transactions } = h.dependencies
+        const bind = transactions.bind.bind(transactions)
+        const at = { isOver: false }
+        transactions.bind = checked => {
+          const view = bind(checked)
+          return {
+            ...view,
+            async readWork(input) {
+              const work = await view.readWork(input)
+              return 'ok' in work && at.isOver
+                ? { ok: { ...work.ok, run: { kind: 'none' } } }
+                : work
+            },
+          }
+        }
+        return at
+      }
+      const look = async (h: Harness) => {
+        h.instance.takeUp(sessionRef(h))
+        await settle()
+      }
+      /** How often the session is asked about from now on, before the scan comes round. */
+      const askedFrom = async (h: Harness, asked: ReturnType<typeof vi.fn>) => {
+        const before = asked.mock.calls.length
+        await look(h)
+        for (const delay of [1000, 5000]) {
+          h.clock.controls.advance(delay)
+          await settle()
+        }
+        return asked.mock.calls.length - before
+      }
+      const noticed = async (h: Harness, kind: string) => {
+        const { revision } = await read(h)
+        h.instance.committed({
+          ...sessionRef(h),
+          revision,
+          source: evidence('notice'),
+          kinds: [kind],
+        })
+        await settle()
+      }
+
+      it.each([
+        ['its end is noticed', (h: Harness) => noticed(h, 'run.terminal')],
+        ['the session is found without one', look],
+      ] as const)(
+        'a Run that got no answer is over, and %s: the next one is asked about sooner twice, and its silence is counted from the start',
+        async (_, isSeen) => {
+          const { h } = await acceptedRun(patience)
+          const at = standing(h)
+          handedOver(h)
+          const asked = refusing.inspect(h)
+          await look(h)
+          h.clock.controls.advance(1000)
+          await settle()
+          expect(asked).toHaveBeenCalledTimes(2)
+          at.isOver = true
+          await isSeen(h)
+          at.isOver = false
+          expect(await askedFrom(h, asked)).toBe(3)
+          expect(reported(h)).toEqual([['inspect', 'still-owed']])
+          expect(asked).toHaveBeenCalledTimes(5)
+        },
+      )
+
+      it('an answer gives the two sooner checks back', async () => {
+        const { h } = await acceptedRun()
+        handedOver(h)
+        const asked = refusing.inspect(h)
+        expect(await askedFrom(h, asked)).toBe(3)
+        asked.mockImplementationOnce(async () => ({ ok: status('open') }))
+        expect(await askedFrom(h, asked)).toBe(1)
+        expect(await askedFrom(h, asked)).toBe(3)
+      })
+
+      it('an answer that comes while a sooner check is waited for leaves nothing to ask', async () => {
+        const { h } = await acceptedRun()
+        handedOver(h)
+        const asked = refusing.inspect(h)
+        await look(h)
+        asked.mockImplementation(async () => ({ ok: status('open') }))
+        expect(await askedFrom(h, asked)).toBe(1)
+      })
+    })
+
     it('an answer in between starts the count again', async () => {
       const { h } = await acceptedRun(patience)
       const agent = handedOver(h)
@@ -522,6 +701,66 @@ describe('what a step of the recovery leaves when it fails', () => {
     await scan(h)
     await vi.waitFor(() => expect(agent.resume).toHaveBeenCalledTimes(2))
     expect(ordinalOf(await activeRun(h))).toBe(ordinalOf(run) + 1)
+  })
+
+  it('an Agent drive port that comes up within a second of the first check has the Run back within that second', async () => {
+    const { h, run } = await acceptedRun()
+    const agent = handedOver(h)
+    h.setDrive(false)
+    await scan(h)
+    await settle()
+    h.setDrive(true)
+    h.clock.controls.advance(1000)
+    await vi.waitFor(() => expect(agent.resume).toHaveBeenCalledTimes(1))
+    await settle()
+    h.clock.controls.advance(60_000)
+    await settle()
+    expect(agent.resume).toHaveBeenCalledTimes(1)
+    expect(ordinalOf(await activeRun(h))).toBe(ordinalOf(run) + 1)
+  })
+
+  it('where no Agent drive port ever comes the Run is looked at twice more, and nothing is read or said', async () => {
+    const unansweredChecks = 3
+    const { h, run } = await acceptedRun({
+      recoveryScan: { ...defaultSchedulingPolicy.recoveryScan, unansweredChecks },
+    })
+    h.setDrive(false)
+    const looked = vi.spyOn(h.dependencies.agentDrive, 'current')
+    const read = vi.spyOn(h.dependencies.transactions, 'bind')
+    await scan(h)
+    await settle()
+    const [looks, reads] = [looked.mock.calls.length, read.mock.calls.length]
+    for (const delay of [1000, 5000, 60_000]) {
+      h.clock.controls.advance(delay)
+      await settle()
+    }
+    expect(looked.mock.calls.length - looks).toBe(2)
+    expect(read.mock.calls.length).toBe(reads)
+    for (let round = 0; round < unansweredChecks + 2; round += 1) {
+      const before = looked.mock.calls.length
+      await scan(h)
+      await settle()
+      h.clock.controls.advance(6000)
+      await settle()
+      expect(looked.mock.calls.length - before).toBe(1)
+    }
+    expect(h.diagnostics()).toEqual([])
+    expect((await activeRun(h)).advance).toEqual(run.advance)
+  })
+
+  it('a port that leaves between two checks that got no answer does not start their count again', async () => {
+    const unansweredChecks = 2
+    const { h } = await acceptedRun({
+      recoveryScan: { ...defaultSchedulingPolicy.recoveryScan, unansweredChecks },
+    })
+    handedOver(h)
+    h.drive.inspect = async () => ({ failure: { kind: 'unavailable', diagnostic: 'offline' } })
+    for (const isThere of [true, false, true]) {
+      h.setDrive(isThere)
+      await scan(h)
+      await settle()
+    }
+    expect(reported(h)).toEqual([['inspect', 'still-owed']])
   })
 
   it('without the Agent drive port the recovery asks nothing', async () => {

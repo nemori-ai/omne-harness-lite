@@ -12,12 +12,14 @@ import {
   type ChildFiles,
   type ChildSetting,
 } from './daemon-children.ts'
+import { childStopLimitOf } from './stop-limits.ts'
+import { STOP_NOW_WORD } from './stop-requests.ts'
 import { Children, socketOf, stopAll, stopAsked, supervise } from './daemon-supervision.ts'
 import { Front } from './daemon-front.ts'
 import { layerWith, type Layer } from './daemon-external.ts'
 import { externalRequest, isExternalRequest } from './external-live.ts'
 import { Liveness } from './daemon-liveness.ts'
-import { askChild, UNIT_TOPIC } from './parent-channel.ts'
+import { askChild, tellChild, UNIT_TOPIC } from './parent-channel.ts'
 import { loadTree } from './plugin-tree.ts'
 import { tracedFallOf } from './process-fall.ts'
 import type { SlotStatus } from './route-table.ts'
@@ -85,7 +87,7 @@ function beatWorkers(
         child.process.kill('SIGKILL')
         continue
       }
-      child.process.send?.({ control: 'ping', ...tell(slot.slot as number) })
+      tellChild(child.process, { control: 'ping', ...tell(slot.slot as number) })
     }
   }, WORKER_HEARTBEAT.everyMs)
   heartbeat.unref?.()
@@ -374,7 +376,7 @@ async function upOf(
 
 function tellWorker(worker: Child | undefined): StartUp {
   if (worker === undefined) return { failed: 'a worker' }
-  if (worker.process.connected) worker.process.send?.({ control: 'storage-ready' })
+  tellChild(worker.process, { control: 'storage-ready' })
   return 'up'
 }
 
@@ -588,10 +590,10 @@ function cleanFiles(options: DaemonOptions, cast: Cast, lock: Prepared['lock']):
 export async function stopStartedChildren(
   children: Pick<Children, 'of'>,
   names: readonly ChildName[],
-  deadlineMs: number,
+  limitMs: number,
 ): Promise<(ChildName & ChildEnd)[]> {
   const started = names.filter(name => children.of(name) !== undefined)
-  return stopAll(children, started, deadlineMs)
+  return stopAll(children, started, () => limitMs)
 }
 
 async function abortStart(
@@ -601,7 +603,11 @@ async function abortStart(
   outcome: 'failed' | 'stopped',
 ): Promise<ServeResult> {
   cast.starts.stop()
-  const stopped = await stopStartedChildren(cast.children, cast.names, options.shutdownDeadlineMs)
+  const stopped = await stopStartedChildren(
+    cast.children,
+    cast.names,
+    childStopLimitOf(options, false),
+  )
   const settled = stopped.every(each => each.overall === 'settled')
   cleanFiles(options, cast, lock)
   options.write({
@@ -628,7 +634,6 @@ async function wound(
   const { children, names, starts } = cast
   const { loop, lock } = ended
   starts.stop()
-  clearInterval(served.heartbeat)
   await served.control?.close()
   const doorClosed = new Promise<void>(resolve => {
     served.door.close(() => resolve())
@@ -641,7 +646,26 @@ async function wound(
       .filter(name => name.slot !== undefined && starts.inFlight(name.slot))
       .map(name => name.slot),
   )
-  const stopped = await stopAll(children, started, options.shutdownDeadlineMs)
+  for (const { slot, exited } of started.flatMap(name => children.of(name) ?? []))
+    if (slot !== undefined) void exited.then(() => cast.liveness.fell(slot))
+  const drains = started.filter(({ slot }) => slot !== undefined && cast.liveness.serves(slot))
+  const stopNow = options.stopNow ?? new AbortController().signal
+  const tell = () => {
+    if (drains.length > 0)
+      options.stderr('serve: stop requested again: the calls in flight are not waited for')
+    for (const { process: to } of drains.flatMap(name => children.of(name) ?? []))
+      tellChild(to, { control: STOP_NOW_WORD })
+  }
+  if (stopNow.aborted) tell()
+  else stopNow.addEventListener('abort', tell, { once: true })
+  const stopped = await stopAll(
+    children,
+    started,
+    name => childStopLimitOf(options, drains.includes(name)),
+    { stopNow, limitMs: childStopLimitOf(options, false) },
+  )
+  stopNow.removeEventListener('abort', tell)
+  clearInterval(served.heartbeat)
   served.door.closeAllConnections()
   await doorClosed
   const left = stopped.filter(

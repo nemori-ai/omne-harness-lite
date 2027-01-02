@@ -32,6 +32,7 @@ import {
   createEnvironmentResourceLedger,
   createEnvironmentStateStore,
   createRetainedTerminalLedger,
+  type ArgumentsCheck,
   type EnvironmentStateStore,
 } from '@omne-harness/tool-host-local'
 import type { LocalToolRuntimeInput } from '@omne-harness/tool-host-local/cordis'
@@ -65,6 +66,7 @@ export type ReleaseEnvironmentOptions = StandingSources &
     connects?: Parameters<typeof reachingOf>[0]['connects']
     schemaProvider: () => SchemaProvider | null
     places: ToolPlaces
+    checkArguments: ArgumentsCheck<unknown>
     warn?(text: string): void
     settledIn?(instance: InstanceId): void
   }>
@@ -284,14 +286,22 @@ const offered = (layer: string, request: Planned): EnvironmentBinding[] => {
 }
 
 const CHANGED_SINCE =
-  'where this call may run is not what it was released for: a setting changed since, or it was made another way. It did not run; make the call again'
+  'where this call may run is not what it was released for: a setting changed since, or it was made another way. A new call is released for what holds now'
 
-/** The layers the gate of this call releases to, worked out again from the request that was fixed: a setting changed since is not run on under the gate that released another. Null: no layer tells its calls apart. */
+const NOTHING_TO_RUN = Object.freeze({
+  allowedBindings: [{ kind: 'host_machine' as const }],
+  facilities: [],
+  isolation: [],
+})
+
+/** The layers the gate of this call releases to, worked out again from the request that was fixed: a setting changed since is not run on under the gate that released another. Null: no layer tells its calls apart. A tool that declares no environment runs nothing of its own anywhere: a release target it carries is that of the call it makes, checked where that call is placed. 'nothing': its tool refuses its arguments, so it was released to nowhere and runs nothing; the tool is the one to say what is wrong with them. */
 async function placedLayers(
-  places: ToolPlaces,
-  { tenant, request }: Planned,
-): Promise<Outcome<readonly string[] | null, ToolFailure>> {
+  { places, checkArguments }: Pick<ReleaseEnvironmentOptions, 'places' | 'checkArguments'>,
+  planned: Planned,
+): Promise<Outcome<readonly string[] | null | 'nothing', ToolFailure>> {
+  const { tenant, request } = planned
   const { definition } = request.availability
+  if (definition.declarations.environment === null) return succeed(null)
   const place = await places(tenant, definition.name)
   if ('failure' in place) return place
   const standing = standingAt(
@@ -301,8 +311,11 @@ async function placedLayers(
   if (
     standing === 'nowhere' ||
     releasesToHost(standing) !== (request.releaseTarget === HOST_RELEASE)
-  )
+  ) {
+    const read = await checkArguments(planned, request)
+    if (read.kind === 'invalid') return succeed('nothing')
     return fail({ kind: 'invalid', field: 'environment', reason: CHANGED_SINCE })
+  }
   return succeed(standing.layers)
 }
 
@@ -469,16 +482,13 @@ export function createReleaseEnvironment(
   const plan: EnvironmentInput['plan'] = {
     async requirement(request) {
       if (request.request.availability.definition.declarations.environment === null)
-        return succeed({
-          allowedBindings: [{ kind: 'host_machine' as const }],
-          facilities: [],
-          isolation: [],
-        })
+        return succeed(NOTHING_TO_RUN)
       const provider = options.schemaProvider()
       if (provider === null)
         return unavailable('tool-environments', 'the environment schema provider is not installed')
-      const placed = await placedLayers(options.places, request)
+      const placed = await placedLayers(options, request)
       if ('failure' in placed) return placed
+      if (placed.ok === 'nothing') return succeed(NOTHING_TO_RUN)
       const need = await readEnvironmentNeed(request.request.availability.definition, {
         provider,
         schema: environmentNeedSchemaRef,
@@ -507,7 +517,7 @@ export function createReleaseEnvironment(
       const touched = directory === undefined ? NOTHING : pinnedFiles(directory)
       const pinned = { instances: pinnedRoots(directory).instances, files: touched }
       fences.admit(origin, request, within.ok, pinned)
-      const placed = await placedLayers(options.places, request)
+      const placed = await placedLayers(options, request)
       if ('failure' in placed) return placed
       const view = await ledgers(request)
       const scope = request.request.requesterScope
@@ -516,7 +526,8 @@ export function createReleaseEnvironment(
         scope,
         retention: { scope, ledger: view.retained, processes: view.retained },
         ...(within.ok === null ? {} : { admitted: within.ok }),
-        ...(placed.ok?.includes('stateless_sandbox') &&
+        ...(placed.ok !== 'nothing' &&
+          placed.ok?.includes('stateless_sandbox') &&
           givenInSandbox(request.request, within.ok?.directory)),
       })
     },

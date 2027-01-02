@@ -347,21 +347,24 @@ function describeStop(result: unknown): string {
   return typeof detail === 'string' ? `${kind}: ${detail}` : kind
 }
 
-/** The edges between rows as the live tree has them: who injected whose service, child fibers included. */
-export function liveEdges(
-  root: Context,
-  rows: readonly Readonly<{ id: string; fiber: Fiber }>[],
-): RowEdges {
+type LiveRows = readonly Readonly<{ id: string; fiber: Fiber }>[]
+
+export function rowOwner(rows: LiveRows): (fiber: Fiber) => string | undefined {
   const tops = new Map(rows.map(row => [fiberItself(row.fiber), row.id]))
-  const ownerOf = (fiber: Fiber): string | undefined => {
+  return fiber => {
     const seen = new Set<Fiber>()
-    for (let above = fiber; !seen.has(above); above = above.parent.fiber) {
+    for (let above = fiberItself(fiber); !seen.has(above); above = above.parent.fiber) {
       const owner = tops.get(above)
       if (owner !== undefined) return owner
       seen.add(above)
     }
     return undefined
   }
+}
+
+/** The edges between rows as the live tree has them: who injected whose service, child fibers included. */
+export function liveEdges(root: Context, rows: LiveRows): RowEdges {
+  const ownerOf = rowOwner(rows)
   const edges = new Map<string, Set<string>>(rows.map(row => [row.id, new Set<string>()]))
   for (const runtime of root.registry.values())
     for (const fiber of runtime.fibers) {

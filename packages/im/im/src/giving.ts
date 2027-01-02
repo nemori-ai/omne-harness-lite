@@ -1,4 +1,5 @@
 import { stepOf, type Brief, type Exchange } from '@omne-harness/im-contract'
+import type { UsedAccounts } from './accounts.ts'
 import type { Deps } from './deps.ts'
 import type { Drafts } from './drafts.ts'
 import type { Hearing } from './hearing.ts'
@@ -6,7 +7,7 @@ import type { Opening } from './opening.ts'
 import type { Register } from './register.ts'
 import type { Word } from './records.ts'
 import { endedWith } from './taking-down.ts'
-import { messageText, noticeText } from './told.ts'
+import { messageText, noticeText, type Answered } from './told.ts'
 
 export const requestOf = (exchange: string, from: number, to: number, about: string): string =>
   `im/${about}/${exchange}/${String(from)}-${String(to)}`
@@ -18,8 +19,18 @@ export function createGiving(
   { stops }: Pick<Hearing, 'stops'>,
   opening: Opening,
   drafts: Drafts,
+  accounts: UsedAccounts,
 ) {
   const { store, talks, clock, limits } = deps
+
+  async function answeredWith(
+    tenant: string,
+    { account }: Exchange,
+    brief: Brief,
+  ): Promise<Answered> {
+    const used = await accounts.of(tenant, account)
+    return { brief, person: used.kind === 'done' ? used.value.use.person : null }
+  }
 
   async function handed(
     tenant: string,
@@ -40,13 +51,16 @@ export function createGiving(
     ] as const
     // What was said while the person had it comes before what was said since.
     const parts = both[1].words.some(({ meanwhile }) => meanwhile) ? both.toReversed() : both
+    const answered = brief === null ? null : await answeredWith(tenant, exchange, brief)
     let isGiven = false
     for (const { about, words: some } of parts) {
       // What was taken back before anybody read it was never said.
       const kept = some.filter(({ kind, of }) => kind !== 'withdrawn' || of !== null)
       if (kept.length === 0) continue
       const text =
-        about === 'message' ? messageText(exchange, kept, brief) : noticeText(exchange, kept, brief)
+        about === 'message'
+          ? messageText(exchange, kept, answered)
+          : noticeText(exchange, kept, answered)
       const request = requestOf(exchange.id, from, upTo, about)
       const sent = await talks
         .say(tenant, { session, request, text, about })

@@ -9,7 +9,7 @@ import {
 } from '@omne-harness/session-contract'
 import { evidence, operationId, refused, succeeded } from '@omne-harness/session-contract/testing'
 import { decodeEntry } from '../src/entries.ts'
-import { open, scene } from './scene.ts'
+import { deliverTaken, open, scene } from './scene.ts'
 
 type Scene = ReturnType<typeof scene>
 const VISIBLE = { toHuman: true, toModel: true }
@@ -54,7 +54,7 @@ async function interpret(s: Scene, sequence: string, consequences: SessionLogCon
   )
 }
 
-const take = (s: Scene, sequence: string, inputs: readonly string[]) =>
+const told = (s: Scene, sequence: string, inputs: readonly string[]) =>
   interpret(s, sequence, [
     {
       kind: 'input-taken',
@@ -65,6 +65,11 @@ const take = (s: Scene, sequence: string, inputs: readonly string[]) =>
       },
     },
   ])
+
+async function take(s: Scene, sequence: string, inputs: readonly string[]) {
+  await deliverTaken(s, sequence, inputs, sequence)
+  await told(s, sequence, inputs)
+}
 
 async function reply(s: Scene, name: string) {
   const { run } = await s.active()

@@ -75,20 +75,30 @@ export type SettingsCatalogOptions = SettingsSqlTerminalOptions &
     cursorLifetimeMs: number
     warn?: (message: string) => void
   }>
+const capturedView = {
+  target: SettingsTargetSchema,
+  asset: SettingsTargetProjectionSchema.shape.asset,
+  enabled: z.boolean(),
+  definition: SettingDefinitionsSchema,
+  definitionRef: SettingsDefinitionRefSchema,
+  sources: SettingsTargetProjectionSchema.shape.sources,
+  grants: SettingsTargetProjectionSchema.shape.grants,
+}
 const BasisSchema = z.strictObject({
   scopeKey: SettingsReferenceSchema,
   revision: SettingsReferenceSchema,
   views: z
     .array(
-      z.strictObject({
-        target: SettingsTargetSchema,
-        enabled: z.boolean(),
-        definition: SettingDefinitionsSchema,
-        definitionRef: SettingsDefinitionRefSchema,
-        state: SettingsStateSchema,
-        sources: SettingsTargetProjectionSchema.shape.sources,
-        grants: SettingsTargetProjectionSchema.shape.grants,
-      }),
+      z.union([
+        z.strictObject({ ...capturedView, state: SettingsStateSchema }),
+        z.strictObject({
+          ...capturedView,
+          unsettled: z.strictObject({
+            reason: z.enum(['definition_changed', 'basis_changed', 'incompatible']),
+            stored: SettingsStateSchema,
+          }),
+        }),
+      ]),
     )
     .max(128),
   completeness: z.enum(['complete', 'partial']),

@@ -174,3 +174,42 @@ it('finds any rows put in and taken out of rows that differ, and nothing that mo
     }),
   )
 })
+
+it('finds the rows put in and taken out where every row after them has another number', () => {
+  const people = ['许青', '宋宁', '贺川', '陈默', '方圆', '江一', '陆平', '白露', '石磊', '叶舟']
+  const some = fc.uniqueArray(fc.nat(9), { maxLength: 4 })
+  const numberOf = fc.constantFrom(
+    (at: number): MadeCell => at,
+    (at: number): MadeCell => `HT-${String(at).padStart(3, '0')}`,
+  )
+  fc.assert(
+    fc.property(some, some, numberOf, (out, put, numbered) => {
+      const listedAs = (rows: readonly (readonly MadeCell[])[]) => [
+        ['序号', '谁', '多少', '两倍'],
+        ...rows.map((row, at) => [
+          numbered(at + 1),
+          ...row,
+          { f: `C${String(at + 2)}*2`, v: Number(row[1]) * 2 },
+        ]),
+      ]
+      const held = people.map((name, at) => [name, at * 7 + 3])
+      const now = people.flatMap((name, at) => [
+        ...(put.includes(at) ? [[`新来的${name}`, at * 11 + 200]] : []),
+        ...(out.includes(at) ? [] : [[name, at * 7 + 3]]),
+      ])
+      const [one, other] = [held, now].map(rows => workbook([['账', sheetXml(listedAs(rows))]]))
+      const { beyond } = compareWorkbooks(open(one!), open(other!), ['账!A:A'])
+      expect(beyond.filter(({ how }) => how === 'left-behind')).toEqual([])
+      // Some put in and some taken out may as well be rows between them that changed.
+      if (out.length > 0 && put.length > 0) return
+      const cells = beyond.filter(({ what, how }) => what === 'cell' && how === 'content')
+      expect(cells).toEqual([])
+    }),
+    {
+      examples: [
+        [[], [3, 7], at => at],
+        [[7, 9], [], at => at],
+      ],
+    },
+  )
+})

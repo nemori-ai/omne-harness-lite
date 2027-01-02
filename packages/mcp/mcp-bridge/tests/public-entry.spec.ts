@@ -20,7 +20,7 @@ it('the public entry gives the conversion, the outcome mapping and the entry sou
     'createTaskWaitBridge',
     'endpointTool',
     'failureText',
-    'mcpActionExecutor',
+    'mcpActionExecutorOf',
     'mcpSkillName',
     'mcpTaskWait',
     'settle',

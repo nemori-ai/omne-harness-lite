@@ -42,6 +42,7 @@ import { officialToolsKey } from '@omne-harness/plugin-official/cordis'
 import { defineRow } from '../../row.ts'
 import { classify } from '../authorization/principals.ts'
 import { monotonicClock } from '../../shutdown.ts'
+import { onStopping } from '../../entry/stopping.ts'
 import { governanceInstallationPrincipalsKey } from '../../entry/governance-installation-principals.ts'
 import { governanceDirectoryPrincipalsKey } from '../../entry/governance-directory-principals.ts'
 import { wholeReleaseOf, type ToolRelease } from '../../entry/tool-release.ts'
@@ -73,6 +74,7 @@ import type { SettingsRevisions } from './settings-revisions.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { tenantDomainRegistrationKey } from './tenant-domain-registration-service.ts'
 import { openOrganizationSettingsSources } from './organization-settings.ts'
+import { withUnasked } from '../agent-adoptions/unasked.ts'
 import { permissionOriginsOf } from './permission-origins.ts'
 import { CurrentPermissionService, currentToolPermissionKey } from './current-permission-service.ts'
 import {
@@ -98,6 +100,8 @@ const configSchema = z.strictObject({
   logicalServiceId: GovernanceIdSchema,
   recoveryPagesPerPass: z.number().int().min(1),
   closeTimeoutMs: z.number().int().min(0).max(60_000),
+  /** How long a call waits for the process that holds its tenant to open it. */
+  holderWaitMs: z.number().int().min(0).max(60_000).default(10_000),
   categoryGates: categoryGateTemplatesSchema.default([]),
 })
 
@@ -203,7 +207,7 @@ class GovernanceUnits extends Service {
 
   /** Opens the tenant's governance here when it is not open yet: provider where the tenant unit was claimed, unknown when it cannot be opened now. */
   async provider(tenantRef: string): Promise<'provider' | 'reader' | 'unknown'> {
-    const runtime = await this.host.runtime(tenantRef).catch(() => undefined)
+    const runtime = await this.host.runtimeOfHeld(tenantRef).catch(() => undefined)
     if (runtime === undefined) return 'unknown'
     return runtime.mode === 'provider' ? 'provider' : 'reader'
   }
@@ -319,6 +323,7 @@ export const governanceRow = defineRow({
     ctx.effect(() => () => sources.close(), 'governance.settings-sources.close')
     const host = new TenantGovernanceHost({
       domains: ctx.tenantDomainLookup,
+      holderWaitMs: config.holderWaitMs,
       registration: () => ctx.get(tenantDomainRegistrationKey),
       report: failure =>
         ctx
@@ -389,6 +394,7 @@ export const governanceRow = defineRow({
         })
       },
     })
+    onStopping(ctx, () => host.waitNoMore())
     new StandingDestination(ctx, host)
     new GovernanceUnits(ctx, host)
     followGovernanceView(ctx, host)
@@ -428,7 +434,7 @@ export const governanceRow = defineRow({
       cards: () => ctx.get(agentDecisionCardsKey, false),
       readRevision: (tenantRef: string) => readSettingsRevision(ctx, revisionHandler, tenantRef),
     } satisfies TenantSettingsServiceOptions
-    const revisions = provideTenantSettings(ctx, settingsFace)
+    const revisions = provideTenantSettings(ctx, { ...settingsFace, named: withUnasked(ctx) })
     ctx.effect(() => () => revisions.close(), 'governance.settings-revisions.close')
     followSettingsRevision(ctx, revisions)
     ctx.effect(

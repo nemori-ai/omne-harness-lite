@@ -54,6 +54,9 @@ const TOOLS_GATE_OF: Readonly<Record<(typeof toolsCommands)[number]['name'], str
   execute: 'forward',
 }
 
+const carrying = (command: string): { carries?: true } =>
+  command === 'execute' ? { carries: true } : {}
+
 const GUIDE =
   'Use one wrapped call: {"command":"search","params":{"query":"read files"}}. Search finds currently lawful nonresident tools. Ranking uses BM25 without historical call counts. With programmable set to true, search lists instead the tools a program can call now, for an agent with Code among its tools, the tools in your list too, and shows the functions of each. What a program can call and how is told here and nowhere else: search this way, or inspect one tool, before you write a call in a program. Resident tools require direct calls and cannot be executed through Tools. Inspect can describe either kind. Inspect the target command when you need its full parameter or return schema before execute. Pass only its business parameters as arguments. Execute calls a nonresident target through the tool runtime. Discovery and execution never add that target to the model tool list. A pending or unknown execute response is not completion: copy its recovery call exactly and do not execute a replacement. read_result result/body/attachment uses fixed tr1/tb1/ta1 references and tc1 next; invocation queries a target; forwarding recovers an existing original slot and may continue its original admission. Both search and read_result start at the beginning when after is left out or null. next=null ends only that traversal. Offloaded bodies use kind=body and return UTF-8 text pages. Native attachments use kind=attachment and return base64 bytes. A body may expire; not-found body/expired means its retained text is no longer readable. References grant no access. Ending observation does not cancel an execute request already accepted by the provider; its original preparation and admission can still finish. The target runtime owns admitted targets.'
 
@@ -118,6 +121,7 @@ export function createToolsAuthor(
       summary: command.summary,
       parameters: { kind: 'declared', value: toolsParameterContract(command) },
       returns,
+      ...carrying(command.name),
     })),
   }
   const commands: Record<
@@ -127,6 +131,7 @@ export function createToolsAuthor(
       operation: ToolOperation<unknown, ToolMessageContentBlock>
       release: ToolCommandRelease
       readOnly: boolean
+      carries?: true
     }
   > = {}
   for (const command of toolsCommands) {
@@ -159,6 +164,7 @@ export function createToolsAuthor(
       release: { gate: TOOLS_GATE_OF[command.name] },
       // execute carries another call: whether it is read-only is read from its target.
       readOnly: command.name !== 'execute',
+      ...carrying(command.name),
     }
   }
   const made = defineCommandTool({

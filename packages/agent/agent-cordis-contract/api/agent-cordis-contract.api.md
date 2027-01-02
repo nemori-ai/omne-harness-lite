@@ -205,6 +205,7 @@ export declare abstract class AgentAdoptionsService<P> extends Service implement
     static readonly provide = "agentAdoptions";
     constructor(ctx: Context);
     abstract readonly resolve: AgentAdoptions<P>['resolve'];
+    readonly named: NonNullable<AgentAdoptions<P>['named']>;
 }
 export declare const agentAdoptionsKey = "agentAdoptions";
 export declare abstract class CurrentConditionsService<P> extends Service implements CurrentConditions<P> {

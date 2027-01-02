@@ -1,5 +1,6 @@
 import { decodeEntry } from '../src/entries.ts'
 import { digestOf } from '../src/operations.ts'
+import { inputsToDeliver, type InputId } from '@omne-harness/session-contract'
 import type {
   SessionCommand,
   MutationName,
@@ -232,3 +233,37 @@ export const participation = (execution: string, joint: Participation['joint']):
   written: '2',
   handover: evidence(joint),
 })
+
+/** The step that takes inputs delivers those the model was not shown, in its own commit; the take is told after it. */
+export async function deliverTaken(
+  s: ReturnType<typeof scene>,
+  name: string,
+  inputs: readonly string[],
+  written = '0',
+): Promise<void> {
+  const unseen = inputsToDeliver(await s.read(), inputs as readonly InputId[])
+  if (unseen.length === 0) return
+  const { run } = await s.active()
+  succeeded(
+    await s.commit({
+      kind: 'recordMessage',
+      input: {
+        ...s.base,
+        operation: operationId(`deliver-${run.run}-${name}`),
+        participation: {
+          execution: run.execution.execution,
+          operation: `agent-deliver-${name}`,
+          joint: 'delivered',
+          written,
+          handover: evidence(`agent/step/${name}`),
+        },
+        value: {
+          inputs: unseen,
+          source: evidence(`agent/step/${name}`),
+          admission: evidence(`agent/step/${name}`),
+        },
+      },
+    }),
+    'deliver',
+  )
+}

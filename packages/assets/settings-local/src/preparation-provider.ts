@@ -44,6 +44,11 @@ function announcing(changes: ChangeEmitter<SettingsTarget>) {
     return result
   }
 }
+/** A call taken before the close may still have to seal what it reserved, and that is one more to wait for. */
+async function drained(active: ReadonlySet<Promise<unknown>>): Promise<void> {
+  while (active.size > 0) await Promise.allSettled(active)
+}
+
 export function createSettingsPreparationBackend<Context>(
   options: SettingsPreparationOptions<Context>,
 ): {
@@ -59,6 +64,7 @@ export function createSettingsPreparationBackend<Context>(
   const engine = new PreparationEngine(options)
   const active = new Set<Promise<unknown>>()
   let closing: Promise<void> | undefined
+  let closed = false
   function run<T>(task: () => Promise<T>, unavailable: T): Promise<T | SettingsFailure> {
     if (closing) return Promise.resolve(failure('closing'))
     const promise = task().catch(() => unavailable)
@@ -173,7 +179,7 @@ export function createSettingsPreparationBackend<Context>(
         },
       },
       close() {
-        return (closing ??= Promise.allSettled(active).then(() => undefined))
+        return (closing ??= drained(active).then(() => void (closed = true)))
       },
       destination: {
         seal(reservation) {
@@ -181,7 +187,7 @@ export function createSettingsPreparationBackend<Context>(
             kind: 'unavailable' as const,
             diagnostic: 'settings-attempt-destination-closing',
           }
-          if (closing) return Promise.resolve(unavailable)
+          if (closed) return Promise.resolve(unavailable)
           const promise = destination.seal(reservation).catch(() => unavailable)
           active.add(promise)
           void promise.then(() => active.delete(promise))

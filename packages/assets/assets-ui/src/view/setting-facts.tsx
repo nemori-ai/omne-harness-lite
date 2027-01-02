@@ -1,7 +1,13 @@
 import type { SettingView } from '@omne-harness/assets-protocol'
 import { FactRow, StateWord } from '@omne-harness/ui-kit'
 import type { JSX } from 'react'
-import { choiceLabel, LOCK_REASON, ordinaryValue } from '../model/setting-display.ts'
+import {
+  choiceLabel,
+  LOCK_REASON,
+  NOT_IN_FORCE,
+  ordinaryValue,
+  unsettledIn,
+} from '../model/setting-display.ts'
 
 type Layer = 'default' | 'organization' | 'tenant'
 
@@ -34,8 +40,14 @@ function PermissionFacts({ view }: { readonly view: Permission }): JSX.Element {
   const { value, source } = permissionEffective(view)
   return (
     <>
-      <FactRow term="生效的值">{value}</FactRow>
-      <FactRow term="来源">{source}</FactRow>
+      {unsettledIn(view) !== undefined ? (
+        <FactRow term="生效的值">{NOT_IN_FORCE}</FactRow>
+      ) : (
+        <>
+          <FactRow term="生效的值">{value}</FactRow>
+          <FactRow term="来源">{source}</FactRow>
+        </>
+      )}
       <FactRow term="这一层的挑选">
         {view.own === null ? '没有挑选' : choiceLabel(view, view.own)}
       </FactRow>
@@ -52,10 +64,16 @@ function OrdinaryFacts({ view }: { readonly view: Ordinary }): JSX.Element {
   const { value, source } = view.effective
   return (
     <>
-      <FactRow term="生效的值">
-        {value.kind === 'set' ? ordinaryValue(view, value.value) : '没有值'}
-      </FactRow>
-      <FactRow term="来源">{source === null ? '没有哪一层给值' : LAYER[source]}</FactRow>
+      {unsettledIn(view) !== undefined ? (
+        <FactRow term="生效的值">{NOT_IN_FORCE}</FactRow>
+      ) : (
+        <>
+          <FactRow term="生效的值">
+            {value.kind === 'set' ? ordinaryValue(view, value.value) : '没有值'}
+          </FactRow>
+          <FactRow term="来源">{source === null ? '没有哪一层给值' : LAYER[source]}</FactRow>
+        </>
+      )}
       <FactRow term="这一层的值">
         {view.own.kind === 'set' ? ordinaryValue(view, view.own.value) : '未设置'}
       </FactRow>
@@ -87,14 +105,17 @@ function KindFacts({ view }: { readonly view: SettingView }): JSX.Element {
   }
 }
 
+function changeable(view: SettingView): string {
+  if (unsettledIn(view) !== undefined) return '现在只能清除'
+  return view.editable.kind === 'yes' ? '能改' : `不能改：${LOCK_REASON[view.editable.reason]}`
+}
+
 export function Facts({ view }: { readonly view: SettingView }): JSX.Element {
   return (
     <>
       <KindFacts view={view} />
       <FactRow term="何时生效">{view.declaration.appliesAt}</FactRow>
-      <FactRow term="能不能改">
-        {view.editable.kind === 'yes' ? '能改' : `不能改：${LOCK_REASON[view.editable.reason]}`}
-      </FactRow>
+      <FactRow term="能不能改">{changeable(view)}</FactRow>
     </>
   )
 }

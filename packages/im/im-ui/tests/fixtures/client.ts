@@ -83,6 +83,7 @@ export function fakeClient() {
     'write-brief',
     'remove-brief',
     'find-whom',
+    'read-services',
   ]
   const client = {
     ...Object.fromEntries(names.map(name => [name, operation(name)])),

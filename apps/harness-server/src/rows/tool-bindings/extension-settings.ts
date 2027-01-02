@@ -85,8 +85,8 @@ export function heldSettingsOf(input: HeldSettingsInput): HeldSettings {
   async function rowOf(asset: Asset, view: ActingSettingView): Promise<HeldSetting> {
     if (view.kind === 'ordinary') return ordinary(view)
     const head = { item: view.item, title: view.declaration.title, revision: view.revision }
-    return view.kind === 'permission'
-      ? { ...head, kind: 'permission' }
+    return view.kind === 'permission' || view.kind === 'unsettled'
+      ? { ...head, kind: view.kind }
       : { ...head, kind: 'secret', configured: await configured(asset, view.item) }
   }
 

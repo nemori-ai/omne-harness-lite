@@ -6,6 +6,7 @@ import {
   pendingAcceptances,
   pendingInputOf,
   pendingPageOf,
+  untaken,
   waitingCalls,
   type EntryId,
   type HistoryEntry,
@@ -37,13 +38,15 @@ async function rowsOf<P>(
   scan: Readonly<{
     kinds: readonly string[]
     direction: 'forward' | 'backward'
+    withoutMessages?: true
     enough?: (rows: readonly HistoryEntry[]) => boolean
   }>,
 ): Promise<Rows> {
-  const { kinds, direction } = scan
+  const { kinds, direction, withoutMessages } = scan
+  const begin = { kinds, direction, ...(withoutMessages === true ? { withoutMessages } : {}) }
   const rows: HistoryEntry[] = []
   let page = await guarded(OWNERS.delegated, 'history.begin', () =>
-    view.history.begin({ ...access, kinds, from: null, direction, pageBytes: PAGE_BYTES }),
+    view.history.begin({ ...access, ...begin, from: null, pageBytes: PAGE_BYTES }),
   )
   for (;;) {
     if ('failure' in page) return page
@@ -104,7 +107,7 @@ async function pendingOf<P>(
 ): Promise<Outcome<readonly PendingInput[], SessionFailure>> {
   const snapshot = await readSnapshot(view, access, 'readPending')
   if ('failure' in snapshot) return snapshot
-  const wanted = new Set<InputId>(snapshot.ok.pending)
+  const wanted = new Set<InputId>(untaken(snapshot.ok))
   if (wanted.size === 0) return succeed([])
   const accepted = await acceptancesOf(view, access, wanted)
   if ('failure' in accepted) return accepted
@@ -166,7 +169,11 @@ export function readInputFateOf<P>(
     const access = accessOf(value)
     const snapshot = await readSnapshot(view, access, 'readInputFate')
     if ('failure' in snapshot) return snapshot
-    const rows = await rowsOf(view, access, { kinds: INPUT_FATE_KINDS, direction: 'forward' })
+    const rows = await rowsOf(view, access, {
+      kinds: INPUT_FATE_KINDS,
+      direction: 'forward',
+      withoutMessages: true,
+    })
     if ('failure' in rows) return rows
     const folded = inputFateOfRows(value.input, rows.ok, snapshot.ok.attendance ?? 'attended')
     if (folded === 'unreadable') return unreadable('readInputFate')

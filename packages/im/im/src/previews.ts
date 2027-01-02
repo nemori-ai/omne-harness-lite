@@ -13,17 +13,22 @@ import type { createFinding } from './finding.ts'
 
 const LAST = 10
 /** What a colleague said last, for the person to see what is being answered. */
-async function saidLast({ provider, access }: Used, exchange: Exchange): Promise<string | null> {
+async function saidLast(
+  { provider, access }: Used,
+  exchange: Exchange,
+): Promise<Pick<Preview, 'answers' | 'by'>> {
+  const nothing = { answers: null }
   const { place, topic } = exchange
-  if (provider.history === undefined || place.id === '') return null
+  if (provider.history === undefined || place.id === '') return nothing
   const read = await provider
     .history({ ...access, place, topic, before: null, limit: LAST })
     .catch(() => null)
-  if (read?.kind !== 'read') return null
-  return read.messages.findLast(({ from }) => from.kind !== 'bot')?.text ?? null
+  if (read?.kind !== 'read') return nothing
+  const last = read.messages.findLast(({ from }) => from.kind !== 'bot')
+  return last === undefined ? nothing : { answers: last.text, by: last.from.name }
 }
 
-const shownAs = ({ kind }: Place, name: string): string =>
+export const shownAs = ({ kind }: Place, name: string): string =>
   kind === 'group' ? `#${name.replace(/^#/u, '')}` : name
 export const whole = (
   { use, provider: { about } }: Used,
@@ -65,7 +70,7 @@ export function createPreviews(
       exchange,
       to: shownAs(exchange.place, exchange.with?.name ?? exchange.place.name),
       outside: exchange.outsiders,
-      answers: await saidLast(used, exchange),
+      ...(await saidLast(used, exchange)),
       text: whole(used, text, exchange.introduced),
     })
   }

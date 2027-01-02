@@ -26,21 +26,23 @@ async function install(
   ctx: Context,
   config: SandboxConfig,
   undo: Undo[],
+  signal: AbortSignal,
 ): Promise<SandboxStanding> {
   if (process.platform !== 'darwin') return { kind: 'none', why: 'no-way-here' }
   const logger = ctx.logger('execution-sandbox')
   const { capacity, holdMs, connections } = config
-  const backend: SandboxBackend = await createSeatbeltBackend({ doors: capacity })
+  const backend: SandboxBackend = await createSeatbeltBackend({ doors: capacity, signal })
   undo.push(() => backend.close())
-  const proof = await backend.prove()
+  const proof = await backend.prove(signal)
   if (proof.kind !== 'holds') return { kind: 'none', why: 'does-not-hold', found: proof.found }
   const { upstream: setting } = config
   const upstream =
     setting === 'host'
-      ? await hostProxy(process.env, process.platform)
+      ? await hostProxy(process.env, process.platform, signal)
       : setting === 'none'
         ? undefined
         : setting
+  signal.throwIfAborted()
   const proxy: EgressProxy = createEgressProxy({
     ports: { from: config.doorsFrom, count: capacity },
     limits: { holdMs, connections },
@@ -93,15 +95,21 @@ export const executionSandboxRow = defineRow({
       const config = sandboxConfig.parse(value)
       const logger = ctx.logger('execution-sandbox')
       const undo: Undo[] = []
-      const standing = install(ctx, config, undo).catch((error: unknown): SandboxStanding => ({
-        kind: 'none',
-        why: 'does-not-hold',
-        found: error instanceof Error ? error.message : 'it threw',
-      }))
+      const stop = new AbortController()
+      const standing = install(ctx, config, undo, stop.signal).catch(
+        (error: unknown): SandboxStanding =>
+          stop.signal.aborted
+            ? { kind: 'none', why: 'called-off' }
+            : {
+                kind: 'none',
+                why: 'does-not-hold',
+                found: error instanceof Error ? error.message : 'it threw',
+              },
+      )
       recordSandboxStanding(ctx, standing)
       void standing.then(found => {
         if (found.kind === 'holds') logger.info('commands run in a sandbox of the system')
-        else
+        else if (found.why !== 'called-off')
           logger.warn(
             'this computer has no sandbox for commands: %s %s',
             found.why,
@@ -110,6 +118,7 @@ export const executionSandboxRow = defineRow({
       })
       ctx.effect(
         () => async () => {
+          stop.abort()
           await standing
           for (const step of undo.reverse()) await step().catch(() => undefined)
         },

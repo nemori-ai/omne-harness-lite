@@ -27,6 +27,7 @@ import {
   type AuthorSegment,
   type CallAccess,
   type CallFailure,
+  type PersonText,
   type SuspensionProgress,
   type SuspensionRecord,
   type ToolBindings,
@@ -111,6 +112,7 @@ type FailedOutcome = Readonly<{
   kind: 'failed'
   at?: 'result'
   failure: ProgramCallFailure
+  forPerson?: PersonText
 }>
 
 type SuspendedSegment = Readonly<{
@@ -186,7 +188,11 @@ function failureTold(
   const failure = error instanceof ToolCallError ? error.failure : thrown
   const text = callFailureText(subject, failure)
   const at = error instanceof ToolCallError && error.failed === 'result' ? { at: error.failed } : {}
-  return { kind: 'failed', ...at, failure: programFailureOf(failure, text) }
+  const beside =
+    failure.kind === 'reported' && failure.forPerson !== undefined
+      ? { forPerson: failure.forPerson }
+      : {}
+  return { kind: 'failed', ...at, failure: programFailureOf(failure, text), ...beside }
 }
 
 function waitSchemasOf(contract: AuthorWait['contract']) {
@@ -326,6 +332,27 @@ const replays = (attempt: Readonly<{ entered: boolean; answered: boolean }>) =>
 const releasePin = (attempt: { pin: Readonly<{ release(): void }> | null }) => {
   attempt.pin?.release()
   attempt.pin = null
+}
+
+const ANOTHER_REQUEST = fail({
+  kind: 'invalid',
+  field: 'request',
+  reason: 'call already has a fixed request',
+} as const)
+
+/** What a call is bound to stays so, until its author left while it waited: then the next segment looks for one again. */
+function hasLeft<P>(
+  bound: Readonly<{
+    attempts: ReadonlyMap<string, Readonly<{ segment: object | null }>>
+    repin: ToolBindingSelection<P, unknown, never>['repin']
+  }>,
+  input: CallAccess<P> & Readonly<{ isResuming?: true }>,
+): boolean {
+  const last = [...bound.attempts.values()].at(-1)?.segment
+  if (input.isResuming !== true || last == null || 'kind' in last) return false
+  const still = bound.repin(input, input.call)
+  if ('ok' in still) still.ok.release()
+  return 'failure' in still
 }
 
 export function createLocalToolBindings<P, E, B extends ContentBlock>(
@@ -707,11 +734,11 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
     async resolve(input) {
       const key = callKey(input)
       const previous = bindings.get(key)
-      if (previous !== undefined)
-        return canonicalDigest(input.request) === previous.requestDigest
-          ? succeed(previous.binding)
-          : fail({ kind: 'invalid', field: 'request', reason: 'call already has a fixed request' })
-      const selected = dependencies.registry.selectAndPin(input, input.request, input.call)
+      if (previous !== undefined && canonicalDigest(input.request) !== previous.requestDigest)
+        return ANOTHER_REQUEST
+      const { request, call, isResuming } = input
+      if (previous !== undefined && !hasLeft(previous, input)) return succeed(previous.binding)
+      const selected = dependencies.registry.selectAndPin(input, request, call, isResuming)
       if ('failure' in selected) return unavailable(selected.failure.diagnostic)
       const operation = operationOf(
         readToolRegistration(selected.ok.loaded.implementation),
@@ -722,7 +749,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
         requestDigest: canonicalDigest(input.request),
         accessKey: key,
         operation,
-        attempts: new Map<string, Attempt>(),
+        attempts: previous?.attempts ?? new Map<string, Attempt>(),
       }
       const bound = { ...fixed, binding: makeBinding(fixed) }
       bindings.set(key, bound)

@@ -40,6 +40,7 @@ import {
   producer,
   type Scene,
 } from './background-scene.ts'
+import { deliverTaken } from './scene.ts'
 
 const QUIET_SOURCE = {
   name: TESTING_SOURCES.stop,
@@ -91,6 +92,7 @@ async function idle(withOther = false) {
     }),
     'hand over',
   )
+  await deliverTaken(c.s, 'first', ['first'])
   succeeded(
     await c.s.project(
       {
@@ -417,6 +419,7 @@ describe('a returned input keeps what it was accepted as', () => {
           }),
           'hand over',
         )
+      await deliverTaken(c.s, sequence, inputs, sequence)
       succeeded(
         await c.s.project(
           {

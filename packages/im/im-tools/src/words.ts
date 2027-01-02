@@ -1,4 +1,4 @@
-import type { Exchange, Found, ReadBack, SentTo } from '@omne-harness/im-contract'
+import type { Exchange, Found, GivePreview, ReadBack, SentTo } from '@omne-harness/im-contract'
 import type { ImCommandName } from './protocol.ts'
 import { withWhom } from './refusals.ts'
 
@@ -19,7 +19,9 @@ export const imSummaries: Readonly<Record<ImCommandName, string>> = {
     'Answer colleagues by yourself in the exchange this conversation answers. text: the whole message. The user lets it go by itself for places they chose. Where it is not let through, send the same words with propose. It is not sent when a colleague said something you had not read yet.',
   propose:
     'Answer colleagues in the exchange this conversation answers. text: the whole message. The user reads every such message before it goes, and may change their mind. It is not sent when a colleague said something you had not read yet.',
-  ask: 'Put one question to the user, who may answer tomorrow. question: whole by itself, with who wants to know and what for, since they read only this; options: up to 4 short answers to pick from, where there are such. It waits in the background: the exchange goes on, and the answer comes back to this conversation by itself. Never ask the same thing twice.',
+  look: 'Look up one thing the user opened for the colleagues of this exchange. what: its name as it stands in <looks>; with: what is open in it, filled in ({"day": "2027-01-05"}). It gives what was opened and nothing more: anything beside it is for the user.',
+  ask: 'Put one question to the user, who may answer tomorrow. question: whole by itself, with who wants to know and what for, since they read only this; options: up to 4 short answers to pick from, where there are such. work: where a colleague wants something made, such as a table or a draft, what exactly they want, whole by itself; the user then picks whether it is made, in a conversation of its own, and you give no options. It waits in the background: the exchange goes on, and the answer comes back to this conversation by itself. Never ask the same thing twice.',
+  give: 'Hand over what was made for a colleague, in the conversation the user let make it. text: the whole of what they are to read; files: the names of files that go with it, which the user hands over themselves. The user reads it first and may say what to change.',
   read: 'What was said in an exchange, the latest page or the one before; without exchange, the ones this conversation has.',
   done: 'Say that an exchange is over, when what you asked is settled.',
 }
@@ -64,6 +66,9 @@ const FATE: Readonly<Record<SentTo['fate'], string>> = {
 }
 export const sentText = ({ exchange, fate }: SentTo): string =>
   `to ${withWhom(exchange)}, exchange ${exchange.id}\n${FATE[fate]}`
+
+export const givenText = ({ to }: GivePreview): string =>
+  `for ${quoted(to)}\nHanded over. Who answers there passes it on. Nothing more is to be done unless the user says so.`
 
 export function readText({ exchange, history }: ReadBack): string {
   const head = `with ${withWhom(exchange)}: ${STATE[exchange.state]}`

@@ -11,9 +11,8 @@ import {
   type JsonValue,
   type PackageReader,
 } from '@omne-harness/assets'
-import { writeJsonText } from '@omne-harness/json-text'
 import { readManifest, type PluginManifest } from '@omne-harness/plugin-protocol'
-import { PLUGIN_CATEGORY } from './category.ts'
+import { PLUGIN_CATEGORY, writtenText } from './category.ts'
 import { SKIN_CATEGORY } from './skin-category.ts'
 import type { KeptContents } from './contents.ts'
 
@@ -67,8 +66,7 @@ function writtenIn(
   const listed = packed === undefined ? undefined : field(packed, 'entries')
   const files = listed?.kind === 'array' ? listed.items.map(fileOf) : undefined
   if (files === undefined || files.includes(undefined)) return
-  const written = body.entries.filter(entry => entry.key !== 'manifest')
-  const manifestText = writeJsonText({ kind: 'object', entries: written })
+  const manifestText = writtenText(body)
   const read = readManifest(manifestText)
   if (read.kind !== 'read') return
   return { manifestText, manifest: read.manifest, files: files as readonly HeldFile[] }

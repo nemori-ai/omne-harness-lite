@@ -38,6 +38,17 @@ const answering = (callId: string, ...texts: readonly string[]) => ({
     },
   },
 })
+/** An answer that also holds a text for the person alone. */
+const answeringBeside = (callId: string, said: string, forPerson: string) => {
+  const entry = answering(callId, said)
+  const { message } = entry.payload
+  const beside = {
+    kind: 'text',
+    text: forPerson,
+    visibility: { toHuman: true, toModel: false },
+  }
+  return { ...entry, payload: { message: { ...message, blocks: [...message.blocks, beside] } } }
+}
 const run = (script: string) => object({ command: text('execute'), script: text(script) })
 
 describe('the plain data of a value the history keeps in its tagged form', () => {
@@ -89,6 +100,14 @@ describe('the answered tool calls of a history', () => {
         result: 'done\nexit 0',
       },
     ])
+  })
+
+  it('hold as their result what the agent read, without what stands beside it for the person alone', () => {
+    const entries = [
+      asking(['c1', 'Code', run('pnpm test')]),
+      answeringBeside('c1', 'calls: 1 completed', '{"calls":[],"more":0}'),
+    ]
+    expect(madeCalls(entries)).toMatchObject([{ ref: 'c1', result: 'calls: 1 completed' }])
   })
 
   it('reads entries of any other shape as holding no call', () => {

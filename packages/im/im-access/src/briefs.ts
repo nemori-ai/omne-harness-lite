@@ -1,6 +1,7 @@
 import type { AnswerOf } from '@omne-harness/access-cordis-contract'
 import {
   BRIEF_CHARS,
+  briefId,
   targetKey,
   type Brief,
   type BriefShows,
@@ -10,6 +11,7 @@ import {
 } from '@omne-harness/im-contract'
 import type { ImBriefView, ImFoundView, imProtocol } from '@omne-harness/im-protocol'
 import type { TenantId } from '@omne-harness/legal-identity'
+import { looksOf, lookView, type LookAsked, type LooksRead } from './looks.ts'
 import type { ImFace, ShowingPlace } from './ports.ts'
 
 type Operations = (typeof imProtocol)['operations']
@@ -17,18 +19,22 @@ type Written = AnswerOf<Operations['write-brief']>
 
 const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
 
-const briefView = ({ id, account, whom, name, says, shows, version }: Brief): ImBriefView => ({
-  id,
-  account,
-  kind: 'group' in whom ? 'group' : 'private',
-  whom: 'group' in whom ? whom.group : whom.person,
-  name,
-  says,
-  workspace: shows?.workspace ?? null,
-  instance: shows?.instance ?? null,
-  target: targetKey(account, whom),
-  version: String(version),
-})
+const briefView = (brief: Brief): ImBriefView => {
+  const { id, account, whom, name, says, shows, looks, version } = brief
+  return {
+    id,
+    account,
+    kind: 'group' in whom ? 'group' : 'private',
+    whom: 'group' in whom ? whom.group : whom.person,
+    name,
+    says,
+    workspace: shows?.workspace ?? null,
+    instance: shows?.instance ?? null,
+    target: targetKey(account, whom),
+    version: String(version),
+    looks: looks.map(lookView(brief)),
+  }
+}
 const foundView = ({ people, groups }: Found): readonly ImFoundView[] => [
   ...groups.map(({ id, name, outside }) => ({
     kind: 'group' as const,
@@ -46,8 +52,8 @@ const foundView = ({ people, groups }: Found): readonly ImFoundView[] => [
   })),
 ]
 
-export type BriefAsked = Omit<ImBriefView, 'id' | 'target' | 'version'> &
-  Readonly<{ tenant: TenantId; version: string | null }>
+export type BriefAsked = Omit<ImBriefView, 'id' | 'target' | 'version' | 'looks'> &
+  Readonly<{ tenant: TenantId; version: string | null; looks?: readonly LookAsked[] }>
 type Asking = Readonly<{ tenant: string; im: ImFace; subject: unknown; showing: ShowingPlace }>
 
 /** What the person wrote about who is answered in their name, read and written as the page asks. */
@@ -86,7 +92,18 @@ export async function writesBrief(
     shows = { workspace, instance, place: may.place }
   }
   const whom: Target = kind === 'group' ? { group: id } : { person: id }
-  const given = { account, whom, name, says, shows, version: numberOf(version) }
+  const before = await im.briefs.list(tenant)
+  if (before.kind !== 'read') return UNAVAILABLE
+  const held = before.value.find(each => each.id === briefId(account, whom))?.looks ?? []
+  const read: LooksRead =
+    asked.looks === undefined
+      ? { kind: 'looks', looks: held }
+      : await looksOf(asked.looks, held, () => im.briefs.services(tenant))
+  if (read.kind === 'unavailable') return UNAVAILABLE
+  if (read.kind === 'refused')
+    return { outcome: 'conflict', body: { reason: 'changed', look: read.look } }
+  const { looks } = read
+  const given = { account, whom, name, says, shows, looks, version: numberOf(version) }
   const put = await im.briefs.put(tenant, given)
   if (put.kind === 'put') return { outcome: 'succeeded', body: { brief: briefView(put.brief) } }
   return put.kind === 'changed' ? { outcome: 'conflict', body: { reason: 'changed' } } : UNAVAILABLE

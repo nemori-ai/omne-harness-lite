@@ -21,6 +21,7 @@ import { searchConfigurationSelectionSchema } from '../web-search/category.ts'
 import type { DeclaredAsset } from '../settings/tenant-secrets.ts'
 import { createSettingsGuard, type CardsReader } from '../authorization/settings-access.ts'
 import { actingAdmit, createActingSettings, type ActingSettings } from './acting-settings.ts'
+import { catalogReading, type CatalogReading } from './catalog-reading.ts'
 import type { TenantGovernanceHost } from './tenant-host.ts'
 import { setValuesIn, type SetValues } from './tenant-settings-write.ts'
 import { createTenantSettingsPermissions } from './tenant-settings-permissions.ts'
@@ -35,7 +36,12 @@ export abstract class TenantSettingsService extends Service implements Face {
   constructor(ctx: Context) {
     super(ctx, TenantSettingsService.provide)
   }
-  abstract readonly list: Face['list']
+  abstract readonly list: (
+    input: Parameters<Face['list']>[0],
+    reading?: CatalogReading,
+  ) => ReturnType<Face['list']>
+  /** A reading for one request: its lists given this one capture the catalog once between them. */
+  abstract readonly reading: () => CatalogReading
   abstract readonly describe: Face['describe']
   abstract readonly set: Face['set']
   abstract readonly clear: Face['clear']
@@ -69,7 +75,8 @@ function tenantRefOf(tenant: TenantId): string | undefined {
 }
 
 class TenantSettingsImpl extends TenantSettingsService {
-  readonly list: Face['list']
+  readonly list: TenantSettingsService['list']
+  readonly reading: TenantSettingsService['reading']
   readonly describe: Face['describe']
   readonly set: Face['set']
   readonly clear: Face['clear']
@@ -77,13 +84,27 @@ class TenantSettingsImpl extends TenantSettingsService {
   readonly noteSecretWrite: TenantSettingsService['noteSecretWrite']
   constructor(
     ctx: Context,
-    face: Face,
+    faceOver: FaceOver,
+    read: CatalogReading['read'],
     host: Pick<TenantGovernanceHost, 'settings'>,
     revisions: SettingsRevisions,
+    named: NamedItems = async (_, items) => items,
   ) {
     super(ctx)
-    this.list = input => face.list(input)
-    this.describe = input => face.describe(input)
+    const face = faceOver()
+    this.list = async (input, reading) => {
+      const page = await faceOver(reading).list(input)
+      return page.kind === 'listed'
+        ? { ...page, items: await named(input.tenant, page.items) }
+        : page
+    }
+    this.reading = () => catalogReading(read)
+    this.describe = async input => {
+      const found = await face.describe(input)
+      if (found.kind !== 'described') return found
+      const [item = found.item] = await named(input.tenant, [found.item])
+      return { ...found, item }
+    }
     this.set = input => noted(revisions, input.tenant, face.set(input))
     this.clear = input => noted(revisions, input.tenant, face.clear(input))
     this.changes = (tenantRef, listener) => revisions.changes(tenantRef, listener)
@@ -124,6 +145,11 @@ class TenantActingSettingsImpl extends TenantActingSettingsService {
   }
 }
 
+type NamedItems = (
+  tenant: TenantId,
+  items: readonly SettingView[],
+) => Promise<readonly SettingView[]>
+
 export type TenantSettingsServiceOptions = Readonly<{
   host: Pick<TenantGovernanceHost, 'settings' | 'assets'>
   scope: Pick<GovernanceScope, 'deploymentId' | 'logicalServiceId'>
@@ -136,6 +162,7 @@ export type TenantSettingsServiceOptions = Readonly<{
   cards?: CardsReader
   validateWrite?: (tenant: TenantId, command: SettingsChange) => Promise<WriteOutcome | null>
   readRevision?(tenantRef: string): Promise<string | undefined>
+  named?: NamedItems
 }>
 
 const unavailable = { kind: 'rejected', reason: 'unavailable' } as const
@@ -191,29 +218,33 @@ function guardedAdmit(options: TenantSettingsServiceOptions): Admit {
   return async input => (await guard.qualify(input)).kind
 }
 
+function settingsOf({ host }: Pick<TenantSettingsServiceOptions, 'host'>, tenant: TenantId) {
+  const tenantRef = tenantRefOf(tenant)
+  return tenantRef === undefined ? Promise.resolve(undefined) : host.settings(tenantRef)
+}
+
+function catalogOf(options: Pick<TenantSettingsServiceOptions, 'host'>): CatalogReading {
+  return {
+    async read(tenant, request) {
+      const settings = await settingsOf(options, tenant)
+      return settings === undefined ? unavailable : settings.read(request)
+    },
+  }
+}
+
 export function createTenantSettingsFace(
   options: TenantSettingsServiceOptions,
   admit: Admit = guardedAdmit(options),
+  reading: CatalogReading = catalogOf(options),
 ): Face {
-  const settingsOf = async (tenant: TenantId) => {
-    const tenantRef = tenantCodec.encode(tenant)
-    return tenantRef.ok ? options.host.settings(tenantRef.value) : undefined
-  }
   return createTenantSettings<unknown>({
     deploymentRef: options.scope.deploymentId,
     principals: { admit },
-    catalog: {
-      async read(tenant, request) {
-        const settings = await settingsOf(tenant)
-        return settings === undefined ? unavailable : settings.read(request)
-      },
-      holdingOf: settingsHoldingOf(options.host),
-      heldTarget: settingsHeldTarget(options.host),
-    },
+    catalog: { read: reading.read, heldTarget: settingsHeldTarget(options.host) },
     permissions: createTenantSettingsPermissions(options),
     writer: {
       async write(input) {
-        const settings = await settingsOf(input.tenant)
+        const settings = await settingsOf(options, input.tenant)
         if (settings === undefined) return unavailable
         return settings.writer.write({
           ...input,
@@ -224,7 +255,18 @@ export function createTenantSettingsFace(
         })
       },
     },
+    async settle({ tenant, target }) {
+      await (await settingsOf(options, tenant))?.settle(target)
+    },
   })
+}
+
+/** The settings as one admission opens them, over a reading of the catalog where the caller has one. */
+type FaceOver = (reading?: CatalogReading) => Face
+const faceOver = (options: TenantSettingsServiceOptions, admit: Admit): FaceOver => {
+  const own = createTenantSettingsFace(options, admit)
+  return reading =>
+    reading === undefined ? own : createTenantSettingsFace(options, admit, reading)
 }
 
 export function provideTenantSettings(ctx: Context, given: TenantSettingsServiceOptions) {
@@ -253,10 +295,17 @@ export function provideTenantSettings(ctx: Context, given: TenantSettingsService
     host: options.host,
     read: options.readRevision ?? (() => Promise.resolve(undefined)),
   })
-  new TenantSettingsImpl(ctx, createTenantSettingsFace(options), options.host, revisions)
+  new TenantSettingsImpl(
+    ctx,
+    faceOver(options, guardedAdmit(options)),
+    catalogOf(options).read,
+    options.host,
+    revisions,
+    options.named,
+  )
   new TenantAssetSettingsImpl(
     ctx,
-    createTenantSettingsFace(options, async () => (options.active() ? 'allowed' : 'unavailable')),
+    faceOver(options, async () => (options.active() ? 'allowed' : 'unavailable')),
     revisions,
     declaredOf(options),
     holdingValuesOf(options),
@@ -276,6 +325,9 @@ export type AssetSettingsQuery =
   | Readonly<{ tenant: TenantId; asset: TenantSettingsAssetRef }>
   | Readonly<{ tenant: TenantId; independent: true }>
 
+export type SettledView = Exclude<SettingView, { kind: 'unsettled' }>
+const isSettled = (view: SettingView): view is SettledView => view.kind !== 'unsettled'
+
 /** @owner apps/harness-server/src/rows/governance */
 export abstract class TenantAssetSettingsService extends Service {
   static readonly provide = 'tenantAssetSettings'
@@ -284,10 +336,18 @@ export abstract class TenantAssetSettingsService extends Service {
   }
   abstract readonly items: (
     query: AssetSettingsQuery,
+    reading?: CatalogReading,
+  ) => Promise<readonly SettledView[] | 'unknown'>
+  abstract readonly rows: (
+    query: AssetSettingsQuery,
+    reading?: CatalogReading,
   ) => Promise<readonly SettingView[] | 'unknown'>
   /** Moves whenever a setting or secret of the tenant changes, here or in another process. */
   abstract readonly revision: (tenant: TenantId) => string | undefined
-  abstract readonly declared: (tenant: TenantId) => Promise<readonly DeclaredAsset[] | 'unknown'>
+  abstract readonly declared: (
+    tenant: TenantId,
+    reading?: CatalogReading,
+  ) => Promise<readonly DeclaredAsset[] | 'unknown'>
   abstract readonly valuesOf: HoldingValues
   abstract readonly declaredHolding: DeclaredHolding
 }
@@ -319,6 +379,19 @@ function holdingViewOf(options: HoldingReadOptions) {
   }
 }
 
+function declaredAs(
+  { category, name }: TenantSettingsAssetRef,
+  { holdingRef }: AssetTarget,
+  definition: DeclaredAsset['definition'],
+): DeclaredAsset {
+  const { providerId, definitionId } = definition
+  return {
+    ref: { asset: { category, name }, holding: { providerId, definitionId } },
+    holdingRef,
+    definition,
+  }
+}
+
 /** The settings declaration of one held asset, read for it alone; undefined when it is not held or declares none. */
 export type DeclaredHolding = (
   tenant: TenantId,
@@ -337,12 +410,7 @@ export function declaredHoldingOf(
       const view = await viewOf(tenant, target.holdingRef)
       if (view === 'unknown') return view
       if (view === undefined) return undefined
-      const { providerId, definitionId } = view.definition
-      return {
-        ref: { asset: { ...asset }, holding: { providerId, definitionId } },
-        definition: view.definition,
-        holdingRef: target.holdingRef,
-      }
+      return declaredAs(asset, target, view.definition)
     } catch {
       return 'unknown'
     }
@@ -367,13 +435,10 @@ export function holdingValuesOf({
 }
 
 function declaredOf(options: TenantSettingsServiceOptions): TenantAssetSettingsService['declared'] {
-  const holdingOf = settingsHoldingOf(options.host)
-  return async tenant => {
-    const tenantRef = tenantCodec.encode(tenant)
-    const settings = tenantRef.ok ? await options.host.settings(tenantRef.value) : undefined
-    if (settings === undefined) return 'unknown'
+  const catalog = catalogOf(options)
+  return async (tenant, reading = catalog) => {
     try {
-      const basis = await settings.read({
+      const basis = await reading.read(tenant, {
         deploymentRef: options.scope.deploymentId,
         mode: 'management',
         targets: [],
@@ -381,16 +446,10 @@ function declaredOf(options: TenantSettingsServiceOptions): TenantAssetSettingsS
       })
       if ('kind' in basis || basis.completeness !== 'complete') return 'unknown'
       const found: DeclaredAsset[] = []
-      for (const view of basis.views) {
-        if (view.target.kind !== 'asset') continue
-        const asset = await holdingOf(tenant, view.target)
-        const { providerId, definitionId } = view.definition
-        if (asset !== undefined)
-          found.push({
-            ref: { asset, holding: { providerId, definitionId } },
-            definition: view.definition,
-            holdingRef: view.target.holdingRef,
-          })
+      for (const { target, asset, definition } of basis.views) {
+        if (target.kind !== 'asset') continue
+        if (asset === undefined) return 'unknown'
+        found.push(declaredAs(asset, target, definition))
       }
       return found
     } catch {
@@ -404,21 +463,23 @@ const ITEMS_PAGE = 100
 
 class TenantAssetSettingsImpl extends TenantAssetSettingsService {
   readonly items: TenantAssetSettingsService['items']
+  readonly rows: TenantAssetSettingsService['rows']
   readonly revision: TenantAssetSettingsService['revision']
   readonly declared: TenantAssetSettingsService['declared']
   readonly valuesOf: HoldingValues
   readonly declaredHolding: DeclaredHolding
   constructor(
     ctx: Context,
-    face: Face,
+    faceOver: FaceOver,
     revisions: SettingsRevisions,
     declared: TenantAssetSettingsService['declared'],
     valuesOf: HoldingValues,
     declaredHolding: DeclaredHolding,
   ) {
     super(ctx)
-    this.items = async query => {
+    this.rows = async (query, reading) => {
       const { tenant } = query
+      const face = faceOver(reading)
       const scope =
         'category' in query
           ? { kind: 'asset' as const, category: query.category }
@@ -440,6 +501,10 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
         after = page.next
       } while (after !== null)
       return found
+    }
+    this.items = async (query, reading) => {
+      const rows = await this.rows(query, reading)
+      return rows !== 'unknown' && rows.every(isSettled) ? rows : 'unknown'
     }
     this.revision = tenant => {
       const tenantRef = tenantRefOf(tenant)

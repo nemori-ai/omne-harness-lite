@@ -147,7 +147,9 @@ it(
       })
       .toMatch(/run\.terminal/)
 
-    expect((await server?.stop())?.code).toBe(0)
+    const ended = await server?.stop()
+    const report = server?.records().findLast(record => record['kind'] === 'shutdown-result')
+    expect(ended?.code, JSON.stringify(report)).toBe(0)
     expect(unsettledExecutions(made.storageRoot)).toBe(0)
     expect(open()).toEqual([])
 

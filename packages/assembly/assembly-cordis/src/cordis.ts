@@ -17,6 +17,7 @@ export {
 } from './swap.ts'
 export {
   liveEdges,
+  rowOwner,
   RowSupervisor,
   SupervisionRefused,
   type FrozenRows,

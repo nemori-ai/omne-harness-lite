@@ -1,4 +1,4 @@
 export const INITIALIZATION_RELEASE_DIGEST =
-  'sha256:43133af96d910175e492b297df39c3182d1c7cab84514dedab575baba280e967'
+  'sha256:bba98812dc4056e36d6d02eb3b4d6edf4a04f76eabfbdc1aab1fafac3beeb112'
 export const SESSION_RELEASE_DIGEST =
-  'sha256:43133af96d910175e492b297df39c3182d1c7cab84514dedab575baba280e967'
+  'sha256:bba98812dc4056e36d6d02eb3b4d6edf4a04f76eabfbdc1aab1fafac3beeb112'

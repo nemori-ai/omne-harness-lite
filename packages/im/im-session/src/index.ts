@@ -74,6 +74,7 @@ export type OpensTalk = (
     operation: SessionOperationId
     title: string
     shows: Opened['shows']
+    what: 'reply' | 'job'
   }>,
 ) => Promise<'open' | 'refused' | 'unknown'>
 
@@ -103,6 +104,18 @@ export function createTalks(
       request =>
         sourceRequestIdentities({ ...where, source: IM_SOURCES[sourceOf(request)], request }).input,
     )
+
+  async function opened(
+    tenant: string,
+    { request, title, shows }: Pick<Opened, 'request' | 'shows'> & Readonly<{ title: string }>,
+    what: 'reply' | 'job',
+  ): ReturnType<OpensTalk> {
+    const legal = tenantCodec.parse(tenant)
+    if (!legal.ok) return 'refused'
+    const asked = { tenant: legal.value, source: IM_SOURCES.message, request }
+    const { session, create: operation } = sourceRequestIdentities(asked)
+    return opens({ tenant: legal.value, session, operation, title: titled(title), shows, what })
+  }
 
   return {
     async say(tenant, { session, request, text, about }) {
@@ -155,12 +168,16 @@ export function createTalks(
         .session
     },
 
-    async open(tenant, { request, title, shows }) {
-      const legal = tenantCodec.parse(tenant)
-      if (!legal.ok) return 'refused'
-      const asked = { tenant: legal.value, source: IM_SOURCES.message, request }
-      const { session, create: operation } = sourceRequestIdentities(asked)
-      return opens({ tenant: legal.value, session, operation, title: titled(title), shows })
+    open: (tenant, asked) => opened(tenant, asked, 'reply'),
+    opensJob: (tenant, asked) => opened(tenant, asked, 'job'),
+
+    async rests(tenant, session) {
+      const where = at(tenant, session)
+      if (where === null) return 'gone'
+      const now = await stand(where)
+      if (now.kind === 'unavailable') return 'unknown'
+      if (now.kind === 'none' || now.stands === 'archived') return 'gone'
+      return now.stands === 'running' || now.stands === 'waiting' ? 'going' : 'rests'
     },
 
     async stands(tenant, session) {

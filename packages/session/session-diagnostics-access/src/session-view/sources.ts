@@ -89,11 +89,16 @@ const GAP_OF: Readonly<Record<Exclude<OwnerFailure['kind'], 'invalid'>, SourceGa
   changed: 'unavailable',
 }
 
+/** Tool read the call and holds no account of it. */
+const isWithoutAccount = ({ field, reason }: Readonly<{ field: string; reason: string }>) =>
+  field === 'call' && (reason === 'unknown-call' || reason === 'no-account')
+
 function reasonOf(
   failure: OwnerFailure,
   referenceField: string,
   unknownReference: SourceGapReason,
 ): SourceGapReason {
+  if (failure.kind === 'invalid' && isWithoutAccount(failure)) return 'not-recorded'
   if (failure.kind === 'invalid')
     return failure.field === referenceField ? unknownReference : 'unavailable'
   return GAP_OF[failure.kind] ?? 'unavailable'

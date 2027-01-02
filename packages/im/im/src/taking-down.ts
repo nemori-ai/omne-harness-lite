@@ -148,7 +148,7 @@ export function endedWith(
   kept: readonly Word[],
   at: string,
 ): WriteCommand {
-  const words = kept.filter(({ kind, own }) => kind !== 'withdrawn' && !own)
+  const words = kept.filter(({ kind, own }) => kind !== 'withdrawn' && kind !== 'unmade' && !own)
   const isOnlyTheirs = words.length === 0 && kept.some(({ own }) => own)
   const who = [...new Set(words.map(({ from }) => from.name))].join('、')
   const text = words.map(word => `${word.from.name}：${saidIn(word)}`).join('\n')

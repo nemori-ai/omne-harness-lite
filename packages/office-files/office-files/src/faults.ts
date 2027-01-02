@@ -23,11 +23,23 @@ function sheetFaults(source: string): string | undefined {
   return fault
 }
 
+const PREFIXED = /<[\w.-]+:(?:Types|Relationships)\b/u
+/** Python's xml.etree writes these lists so. Libraries read them; LibreOffice opens no text and no slides with them. */
+function prefixed({ kind, text }: OfficePackage, name: string): string | undefined {
+  const isRead = name === '[Content_Types].xml' || name === '_rels/.rels'
+  if (kind === 'excel' || (!isRead && (kind !== 'word' || !name.endsWith('.rels'))))
+    return undefined
+  if (!PREFIXED.test(text(name) ?? '')) return undefined
+  return `${name}: its elements have a prefix, such as ns0:, and then not every program opens the file; write it with the namespace as the default one`
+}
+
 /** What keeps a file from being opened: parts that are pointed at and missing, or are not what they should be. */
 export function faultsOf(pack: OfficePackage): readonly string[] {
   const faults: string[] = []
   for (const [name, entry] of pack.entries) {
     try {
+      const fault = prefixed(pack, name)
+      if (fault !== undefined) faults.push(fault)
       if (/\.rels$/iu.test(name)) {
         const from = name.replace(/_rels\/([^/]*)\.rels$/iu, '$1')
         for (const { type, target, isOutside } of pack.relationsOf(from))
@@ -37,8 +49,8 @@ export function faultsOf(pack: OfficePackage): readonly string[] {
         const bytes = unpacked(entry)
         if (bytes === undefined) faults.push(`${name}: cannot be unpacked`)
         else if (/worksheets\/[^/]+$/iu.test(name)) {
-          const fault = sheetFaults(xmlText(bytes))
-          if (fault !== undefined) faults.push(`${name}: ${fault}`)
+          const astray = sheetFaults(xmlText(bytes))
+          if (astray !== undefined) faults.push(`${name}: ${astray}`)
         } else readXml(xmlText(bytes), {})
       }
     } catch (error) {

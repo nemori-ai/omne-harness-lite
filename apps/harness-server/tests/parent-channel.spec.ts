@@ -1,7 +1,14 @@
 // What the daemon and a child say to each other over the channel between them, with no process started.
 import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, it } from 'vitest'
-import { announceToParent, answerParent, askChild, pendingOf } from '../src/parent-channel.ts'
+import {
+  announceToParent,
+  answerParent,
+  askChild,
+  pendingOf,
+  sayToParent,
+  tellChild,
+} from '../src/parent-channel.ts'
 
 type Line = Readonly<Record<string, unknown>>
 
@@ -16,6 +23,16 @@ function fakeChild(connected = true) {
   })
   return { child: { process, exited, role: 'worker' } as never, sent, emitter, end }
 }
+
+/** As Node answers a send the other side is gone for: to who sent it when they listen, else as an error event. */
+const closedTo =
+  (emitter: EventEmitter) =>
+  (_message: unknown, told?: (error: Error | null) => void): boolean => {
+    const closed = new Error('Channel closed')
+    if (told === undefined) emitter.emit('error', closed)
+    else told(closed)
+    return false
+  }
 
 describe('the daemon asking a child', () => {
   it('sends the request under the topic, relays the lines of its own answer, and ends when the child says done', async () => {
@@ -76,20 +93,24 @@ describe('the daemon asking a child', () => {
 
   it('answers failed, and throws nothing, when the channel closed before the request went out', async () => {
     const { child, emitter } = fakeChild()
-    const closed = new Error('Channel closed')
-    Object.assign(emitter, {
-      send: (_message: unknown, told?: (error: Error | null) => void) => {
-        if (told === undefined) emitter.emit('error', closed)
-        else told(closed)
-        return false
-      },
-    })
+    Object.assign(emitter, { send: closedTo(emitter) })
     const lines: Line[] = []
     await askChild(child)('a', line => lines.push(line))
     expect(lines).toEqual([
       { kind: 'result', outcome: 'failed', detail: 'the worker process ended' },
     ])
     expect(pendingOf(child)).toBe(0)
+  })
+
+  it('tells a child something, which is lost and no error when the child is gone', () => {
+    const { child, sent, emitter } = fakeChild()
+    const { process: to } = child as Parameters<typeof askChild>[0]
+    tellChild(to, { control: 'ping' })
+    expect(sent).toEqual([{ control: 'ping' }])
+    Object.assign(emitter, { send: closedTo(emitter) })
+    expect(() => tellChild(to, { control: 'ping' })).not.toThrow()
+    Object.assign(emitter, { connected: false, send: undefined })
+    expect(() => tellChild(to, { control: 'ping' })).not.toThrow()
   })
 
   it('sends nothing to a child it is no longer connected to', async () => {
@@ -197,6 +218,31 @@ describe('a child of the daemon', () => {
     await new Promise(resolve => setImmediate(resolve))
     expect(heard).toEqual([])
     expect(sent).toEqual([])
+  })
+
+  it('answers a daemon that is gone without an error, for the channel still has to say it closed', async () => {
+    const emitter = new EventEmitter()
+    const errors: unknown[] = []
+    emitter.on('error', error => errors.push(error))
+    const closed = closedTo(emitter)
+    let said = 0
+    sendWith((message: unknown, ...rest: unknown[]) => {
+      if (!mine(message))
+        return (real as ((...args: unknown[]) => boolean) | undefined)?.call(
+          process,
+          message,
+          ...rest,
+        )
+      said += 1
+      return closed(message, rest[0] as never)
+    })
+    const channel = answerParent('unit', async (_asking, tell) => tell({ kind: 'unit' }))
+    process.emit('message', { control: 46, topic: 'unit', request: 'late' } as never, undefined)
+    for (let tries = 0; tries < 200 && said < 2; tries += 1)
+      await new Promise(resolve => setImmediate(resolve))
+    sayToParent({ control: 'pong' })
+    expect([said, errors]).toEqual([3, []])
+    await channel.close()
   })
 
   it('tells the daemon about itself, and says nothing when it has no daemon', () => {

@@ -11,7 +11,7 @@ import {
   wholeText as text,
 } from '@omne-harness/office-files/testing'
 import { systemTime } from '@omne-harness/time-source'
-import { unzipSync } from 'fflate'
+import { unzipSync, zipSync } from 'fflate'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { createOfficeLayout, type OfficeLayout } from '@omne-harness/office-files-engine'
 import { confined } from '../src/layout-place.ts'
@@ -91,6 +91,16 @@ describe.runIf(isConfined)('the layout program', () => {
     expect(block.pictures).toMatchObject([{ sheet: '表', range: 'A1:B1' }])
   })
 
+  it('draws the first pages where a hidden slide makes them more than are taken', async () => {
+    const parts = unzipSync(deck(['一', '二', '三']))
+    const second = new TextDecoder().decode(parts['ppt/slides/slide2.xml'])
+    const hidden = new TextEncoder().encode(second.replace('<p:sld ', '<p:sld show="0" '))
+    const made = zipSync({ ...parts, 'ppt/slides/slide2.xml': hidden })
+    const drawn = await layoutWith({ images: 2 }).drawn(made, 'pptx', {}, live())
+    if ('none' in drawn) throw new Error(drawn.said)
+    expect([drawn.pages, drawn.pictures.map(({ page }) => page)]).toEqual([3, [1, 2]])
+  })
+
   it('tells where the words of each page stand, and how they stand off', async () => {
     const layout = layoutWith({ dpi: 144 })
     const made = deck(['少等五分钟', '第二页'])
@@ -114,6 +124,19 @@ describe.runIf(isConfined)('the layout program', () => {
     })
     expect(told).toMatchObject({
       found: [{ at: '第 1 张 › 标题 1', says: expect.stringContaining('at the bottom') }],
+    })
+  })
+
+  it('tells a file that it does not open from a fault of its own', async () => {
+    const parts = unzipSync(text(['一']))
+    const rels = new TextDecoder().decode(parts['_rels/.rels'])
+    const prefixed = rels
+      .replace('<Relationships', '<ns0:Relationships xmlns:ns0="urn:x"')
+      .replace('</Relationships', '</ns0:Relationships')
+    const shut = zipSync({ ...parts, '_rels/.rels': new TextEncoder().encode(prefixed) })
+    expect(await layoutWith().drawn(shut, 'docx', {}, live())).toEqual({
+      none: 'unreadable',
+      said: 'LibreOffice does not open it',
     })
   })
 
@@ -227,6 +250,22 @@ describe.runIf(isConfined)('a file between the sums over it and the layout progr
       pages: 2,
       pictures: [{ page: 2 }],
       found: [{ at: '第 2 张 › 标题 1' }],
+    })
+  })
+
+  it('passes over a number that has its unit in the cell', async () => {
+    const typed = ['31万', '１２'].map(
+      (text, at) => `<c r="${'AB'[at]!}1" t="inlineStr"><is><t>${text}</t></is></c>`,
+    )
+    const bytes = book(`${typed.join('')}<c r="C1"><v>5</v></c><c r="D1"><f>SUM(A1:C1)</f></c>`)
+    expect(await officeLayout().recounted({ bytes }, live())).toMatchObject({
+      written: [{ at: '表!D1', value: '5' }],
+    })
+  })
+
+  it('is looked into without being laid out', async () => {
+    expect(await officeLayout().checked(SUM, live())).toEqual({
+      said: 'Wrong in the file:\n- no value is stored: 表!B1',
     })
   })
 

@@ -17,6 +17,7 @@ import type {
   committedSchema,
   domainResultSchema,
   failureSchema,
+  heldResultSchema,
   holdSchema,
   holdingResultSchema,
   publishMetadataSchema,
@@ -93,6 +94,12 @@ export type AssetsVersionResult = z.infer<typeof versionResultSchema>
 export type AssetsSummaryResult = z.infer<typeof summaryResultSchema>
 export type AssetsListRequest = z.input<typeof listLookupSchema>
 export type AssetsListResult = z.infer<typeof listResultSchema>
+export type AssetsHeldList =
+  | Readonly<{
+      kind: 'held'
+      items: readonly Extract<z.infer<typeof heldResultSchema>, { kind: 'held' }>['items'][number][]
+    }>
+  | z.infer<typeof failureSchema>
 export type AssetsVersionsRequest = z.input<typeof versionsLookupSchema>
 export type AssetsVersionsResult = z.infer<typeof versionsResultSchema>
 export interface AssetsLocal {
@@ -109,6 +116,7 @@ export interface AssetsLocal {
   readVersion(input: z.infer<typeof versionLookupSchema>): Promise<AssetsVersionResult>
   readHeldCapability(input: { capability: CapabilityId }): Promise<AssetsHoldingResult>
   listHeld(input: AssetsListRequest): Promise<AssetsListResult>
+  heldDeclaring(): Promise<AssetsHeldList>
   listVersions(input: AssetsVersionsRequest): Promise<AssetsVersionsResult>
   /** The asset summary stored with one version; a version is never rewritten, so neither is it. */
   readSummary(input: z.infer<typeof versionLookupSchema>): Promise<AssetsSummaryResult>

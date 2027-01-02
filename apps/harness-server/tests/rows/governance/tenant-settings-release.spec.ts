@@ -63,8 +63,12 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Goal/read:auto',
         'Goal/submit:auto',
         'Goal/track:auto',
+        'IM/check:ask',
+        'IM/draft:ask',
         'IM/follow:ask',
+        'IM/give:ask',
         'IM/look:auto',
+        'IM/reply:ask',
         'IM/start:ask',
         'IsolatedCopies/copy:auto',
         'IsolatedCopies/landing:auto',
@@ -87,6 +91,7 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Office/look:auto',
         'Office/recalc:ask',
         'OmneExtensionPoints/read:auto',
+        'OmneExtensions/change-let-through:ask',
         'OmneExtensions/change:auto',
         'OmneExtensions/clear-data:ask',
         'OmneExtensions/configure:ask',
@@ -116,7 +121,15 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Workspace/read:auto',
       ])
       // A gate its owner bounds at ask has only deny and ask; no layer bounds any gate.
-      const boundedAtAsk = ['DRB/release', 'DRB/delete', 'LongRun/open', 'IM/follow']
+      const boundedAtAsk = [
+        'DRB/release',
+        'DRB/delete',
+        'LongRun/open',
+        'IM/follow',
+        'IM/draft',
+        'IM/give',
+        'OmneExtensions/change-let-through',
+      ]
       const choicesOf = (value: (typeof permissions)[number]) =>
         boundedAtAsk.includes(`${nameOf(value.owner)}/${value.item}`)
           ? ['deny', 'ask']

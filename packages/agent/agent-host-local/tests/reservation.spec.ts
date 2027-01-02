@@ -71,7 +71,6 @@ it('the loop engine keeps an opening slot out of idle reclamation, then releases
       references: [],
       attributes: [],
     },
-    extensions: [],
   })
   const { instance } = ok(await host.provision.acquire(slotOf('a')))
   const runtime = ok(await host.directory.resolve({ ...caller('a'), instance }))
@@ -131,7 +130,6 @@ it('the loop engine keeps the slot of an opening whose commit is unknown, and su
       references: [],
       attributes: [],
     },
-    extensions: [],
   })
   const { instance } = ok(await host.provision.acquire(slotOf('a')))
   const runtime = ok(await host.directory.resolve({ ...caller('a'), instance }))
@@ -183,7 +181,6 @@ async function loopHost(entries: readonly LoopRecordEntry[]) {
       references: [],
       attributes: [],
     },
-    extensions: [],
   })
   const { instance } = ok(await host.provision.acquire(slotOf('a')))
   const runtime = ok(await host.directory.resolve({ ...caller('a'), instance }))

@@ -14,6 +14,7 @@ import { currentToolPermissionKey } from '../governance/current-permission-servi
 import { publishedViewPortsOf, readPublishedView } from '../session-ad03/published-view.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { createDispatcherGrant, dispatcherSideOf } from './dispatcher-side.ts'
+import { createLetThrough, letThroughPortsOf } from './let-through.ts'
 import { passMemory } from './pass-memory.ts'
 import {
   createCurrentToolPermission,
@@ -58,10 +59,10 @@ async function inquiryOf(ctx: Context, input: ToolPermissionAction) {
 }
 
 export function currentPermissionOf(ctx: Context) {
+  const above = dispatcherSideOf(ctx, () => publishedViewPortsOf(ctx)?.work)
   return createCurrentToolPermission({
-    dispatcherGrant: createDispatcherGrant(
-      dispatcherSideOf(ctx, () => publishedViewPortsOf(ctx)?.work),
-    ),
+    dispatcherGrant: createDispatcherGrant(above),
+    letThrough: createLetThrough(letThroughPortsOf(ctx, above.principal)),
     declarations: tenant => tenantPermissionDeclarations(ctx, tenant),
     declarationState: async input =>
       (await ctx.get(currentToolPermissionKey)?.declarationState(input)) ?? { kind: 'unreadable' },

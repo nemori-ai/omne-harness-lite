@@ -97,6 +97,20 @@ describe('the tenant sources of the loop extensions over the governance of a ten
     expect(await sources.run({ capability, asset: 'a' })).toEqual({ kind: 'unavailable' })
   })
 
+  it('answer unavailable, and never that nothing was set, where what was set is of another declaration', async () => {
+    const view = {
+      target: { kind: 'asset', holdingRef: 'h-1', scopeRef: TENANT },
+      definition: {},
+      unsettled: { reason: 'definition_changed', stored: { revision: 1, sources: [] } },
+    }
+    const access = {
+      read: async () => ({ completeness: 'complete', views: [view] }),
+      changes: { subscribe: () => () => {} },
+    }
+    const { sources } = sourcesOver(async () => access)
+    expect(await sources.run({ capability, asset: 'a' })).toEqual({ kind: 'unavailable' })
+  })
+
   it('treat a plugin-placed extension as running without opening tenant settings, and forward registry changes', async () => {
     const settings = settingsDouble()
     const regListeners = new Set<() => void>()

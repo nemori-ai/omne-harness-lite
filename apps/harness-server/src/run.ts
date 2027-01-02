@@ -17,7 +17,7 @@ import type { StorageHostAdapter } from './entry/storage-host.ts'
 import { rolePaths } from './local/platform-paths.ts'
 import { holdStopping } from './entry/stopping.ts'
 import { S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
-import { rowOrder, startOrderOf, stopOrderOf } from './row-order.ts'
+import { givenTo, rowOrder, startOrderOf, stopOrderOf } from './row-order.ts'
 import { serveUntilStop } from './serve-watch.ts'
 import {
   assembledTree,
@@ -88,6 +88,7 @@ import {
   watchOf,
   durabilityOf,
   type DurabilityProbe,
+  drainingOf,
 } from './serve-start.ts'
 
 export { recordLineWriter, lineWriter, type S0Record, type TextSink }
@@ -326,6 +327,7 @@ export type RunServeOptions = Readonly<{
   publisherKeys?: readonly string[]
   stateRoot: string
   stop: AbortSignal
+  stopNow?: AbortSignal
   controlStop?: (reason: string) => void
   write: (record: S0Record) => void
   stderr: (line: string) => void
@@ -756,9 +758,9 @@ async function runServeWithHostFiles(
   const trust = trustFor(options.visibility ?? profile.visibility)
   announceTree(tree, trust, kinds, telemetry, write)
   const offered = offeredBy([...profile.declarations.values()].map(each => each.declaration))
-  const refusedRow = (line: string) => stderr(`${SERVE_PREFIX}: ${line}`)
+  const warnLine = (line: string) => stderr(`${SERVE_PREFIX}: ${line}`)
   const here = externalRowsOf(tree.rows, options.role)
-  const external = await externalStart(here, rows, offered, { write, refused: refusedRow })
+  const external = await externalStart(here, rows, offered, { write, refused: warnLine })
 
   const entries = announceEntries(options, profile, manifests, rows, trust, write)
 
@@ -781,8 +783,8 @@ async function runServeWithHostFiles(
       monotonicClock,
       {
         log: write,
-        stopsFirst: stopOrderOf(orderNow()),
-        ...(options.drainDeadlineMs === undefined ? {} : { drainMs: options.drainDeadlineMs }),
+        stopsFirst: stopOrderOf(orderNow(), givenTo(rows, { root, loaded }), warnLine),
+        ...drainingOf(options, warnLine),
         ...(finishHostFiles === undefined
           ? {}
           : { withRow: { row: HOST_ROW, run: finishHostFiles } }),

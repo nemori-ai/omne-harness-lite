@@ -13,14 +13,14 @@ const LABEL = 'governance opening'
 
 export function startAndStop(
   ctx: Context,
-  host: Pick<TenantGovernanceHost, 'runtime' | 'close'>,
+  host: Pick<TenantGovernanceHost, 'runtimeAtOnce' | 'close'>,
   sources: { close(): Promise<unknown> },
 ): { start(): Promise<void>; stop(deadline: number): Promise<StopResult> } {
   const directory = ctx.get(tenantDomainsKey) as TenantDomains<unknown>
   const scanner: unknown = ctx.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY)
   const warn = (message: string) => ctx.logger('governance').warn(message)
   const queue = tenantOpeningQueue(LABEL, {
-    open: async tenant => void (await host.runtime(tenant)),
+    open: async tenant => void (await host.runtimeAtOnce(tenant)),
     warn,
   })
   let unsubscribe: (() => void) | undefined

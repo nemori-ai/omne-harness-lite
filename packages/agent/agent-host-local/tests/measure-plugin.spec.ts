@@ -95,7 +95,6 @@ async function invokeThrough(plugin: ReturnType<typeof createAgentHostLocalPlugi
       summary: 'Works on what the person asks for.',
       name: 'test',
     } as never,
-    extensions: [],
   })
   made.controls.conditions.define(execution, conditions)
   const { instance } = ok(await made.provision.acquire(slotOf('a')))

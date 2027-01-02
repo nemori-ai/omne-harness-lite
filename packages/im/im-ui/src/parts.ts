@@ -39,6 +39,13 @@ export const imBriefForm = at(
   'im.briefs',
   '在写或在改时',
 )
+export const imLookForm = at(
+  'im.look-form',
+  '开一样给同事查',
+  '挑哪个动作、它会交回什么、哪几格写死、哪几格让它填',
+  'im.brief-form',
+  '在开一样时',
+)
 export const imExchanges = at('im.exchanges', '往来', '助理在 IM 里跟谁谈过', 'im.page')
 export const imExchange = at(
   'im.exchange',
@@ -55,6 +62,7 @@ export const imParts = [
   imBriefs,
   imBrief,
   imBriefForm,
+  imLookForm,
   imExchanges,
   imExchange,
 ] as const

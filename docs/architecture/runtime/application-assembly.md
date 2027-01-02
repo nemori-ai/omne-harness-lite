@@ -584,7 +584,7 @@ flowchart LR
 
 <a id="tenant-settings"></a>`tenantSettings` 是本应用自己定义的第四个服务键，服务定义在 `apps/harness-server/src/rows/governance/tenant-settings-service.ts`：
 
-- 拥有者是 `governance` 行，它是唯一的提供者。形状是 Settings 的 `TenantSettings`（[租户层读写面](../../../packages/assets/SPEC.md#租户层读写面)）：列出、查看、设置、清除行事租户持有的资产的设置项。
+- 拥有者是 `governance` 行，它是唯一的提供者。形状是 Settings 的 `TenantSettings`（[租户层读写面](../../../packages/assets/SPEC.md#租户层读写面)）：列出、查看、设置、清除行事租户持有的资产的设置项。另有 `reading`：给一次请求一份目录读取，本面与秘密面的列出带着它，没点名资产的列出就只捕获一次目录；它不存进服务，用完就没有了。
 - 提供者在 `governance` 行，因为读写面要的目录读取、租户层写入、组织层来源与工具发行清单都只在本行：每个租户的治理运行时各有一份目录读取与一份写入。
 - 每次调用先做准入，沿用秘密设置项的准入（`rows/authorization/settings-access.ts`）：只有代该租户行事的登录主体。会话工作主体和系统主体一律拒绝，拒绝之前不读任何存储。写入只写行事租户的租户层，计划与当前事实参与者见 [settings-local 的应用消费方](../../../packages/assets/SPEC.md#租户层读写面)。
 - `assets-access` 行每次调用现取它与 `settingsSecretItems`，在 `apps/harness-server/src/rows/assets-access/settings.ts`（`unifySettings`）并成 `assets/v1` 的设置端口：查看与清除先问秘密面，秘密面看不见再问本面；秘密值只写秘密面，别的值只写本面，送错了答 `invalid`；列表秘密项在前，游标分 `s:<位置>` 与 `c:<本面游标>` 两段。一个来源缺席时，需要问到它的那一步答 `basis-unavailable`。本应用以外的成员需要这个键时，按 [IC-4](../cordis-integration-conventions.md#ic-4) 移到届时拥有它的成员的 `./cordis`，键名与形状不变。
@@ -602,7 +602,7 @@ flowchart LR
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `storage` | `storage`、`storageHost` |
 | `identity` | `storage`、`tenantStanding`、`identityGovernance`、`standingReservations`、`standingDestinationResolver`、`principalVerifier`、`outsideAccounts` |
-| `governance` | `storage`、`tenantDomainLookup`、`principalVerifier`、`identityGovernance`、`tenantStanding`、`standingReservations`、`governanceDirectoryPrincipals`、`governanceInstallationPrincipals`、`sessionPermissionBackend`、`standingDestinationResolver`、`currentToolPermission`、`sessionModesInstallation`、`tenantDomainRegistration`、`tenantRegistrations`、`tenantDomainScannerPrincipal` |
+| `governance` | `storage`、`tenantDomainLookup`、`principalVerifier`、`identityGovernance`、`tenantStanding`、`standingReservations`、`governanceDirectoryPrincipals`、`governanceInstallationPrincipals`、`sessionPermissionBackend`、`standingDestinationResolver`、`currentToolPermission`、`sessionModesInstallation`、`tenantDomainRegistration`、`tenantRegistrations`、`tenantDomainScannerPrincipal`、`definitionMappings` |
 | `tenant-assets` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration`、`principalVerifier`、`tenantStanding` |
 | `calendar` | `storage`、`tenantStanding`、`tenantScopePrincipals` |
 | `schedule` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration`、`tenantStanding` |
@@ -732,7 +732,7 @@ flowchart LR
 | `dynamis` | 无 |
 | `asset-categories` | 无 |
 | `tenant-assets` | `judged`（进程自己的／进程／—）；`kept`（视图／租户／plugin-client-members）；`listeners`（信号／租户／plugin-client-members）；`opening`（进程自己的／进程／—）；`places`（进程自己的／进程／—）；`values`（进程自己的／进程／—） |
-| `governance` | `WRITE_DESTINATIONS`（固定的／进程／—）；`active`（进程自己的／进程／—）；`adopted`（视图／租户／c-gaps）；`allowed`（进程自己的／进程／—）；`asked`（视图／租户／c-gaps）；`base`（进程自己的／进程／—）；`calls`（进程自己的／进程／—）；`claims`（进程自己的／进程／—）；`counts`（进程自己的／进程／—）；`effects`（进程自己的／进程／—）；`entries`（视图／租户／c-gaps）；`facts`（进程自己的／进程／—）；`failures`（进程自己的／进程／—）；`groups`（进程自己的／进程／—）；`known`（进程自己的／进程／—）；`leased`（进程自己的／进程／—）；`listeners`（进程自己的／进程／—）；`local`（进程自己的／进程／—）；`modules`（进程自己的／进程／—）；`opening`（进程自己的／进程／—）；`owning`（进程自己的／进程／—）；`pending`（进程自己的／进程／—）；`preparePauses`（进程自己的／进程／—）；`queued`（进程自己的／进程／—）；`ready`（进程自己的／进程／—）；`released`（进程自己的／进程／—）；`stops`（进程自己的／进程／—）；`supported`（进程自己的／进程／—）；`tables`（进程自己的／进程／—）；`tails`（进程自己的／进程／—）；`templates`（进程自己的／进程／—）；`unsettled`（进程自己的／进程／—）；`validItemCounts`（进程自己的／进程／—）；`waking`（进程自己的／进程／—）；`watching`（进程自己的／进程／—） |
+| `governance` | `WRITE_DESTINATIONS`（固定的／进程／—）；`active`（进程自己的／进程／—）；`adopted`（视图／租户／c-gaps）；`allowed`（进程自己的／进程／—）；`asked`（视图／租户／c-gaps）；`base`（进程自己的／进程／—）；`calls`（进程自己的／进程／—）；`claims`（进程自己的／进程／—）；`counts`（进程自己的／进程／—）；`effects`（进程自己的／进程／—）；`entries`（视图／租户／c-gaps）；`facts`（进程自己的／进程／—）；`failures`（进程自己的／进程／—）；`groups`（进程自己的／进程／—）；`inHand`（进程自己的／进程／—）；`known`（进程自己的／进程／—）；`leased`（进程自己的／进程／—）；`leaving`（进程自己的／进程／—）；`left`（进程自己的／进程／—）；`listeners`（进程自己的／进程／—）；`local`（进程自己的／进程／—）；`modules`（进程自己的／进程／—）；`opening`（进程自己的／进程／—）；`overdue`（进程自己的／进程／—）；`owning`（进程自己的／进程／—）；`pending`（进程自己的／进程／—）；`preparePauses`（进程自己的／进程／—）；`queued`（进程自己的／进程／—）；`ready`（进程自己的／进程／—）；`released`（进程自己的／进程／—）；`stops`（进程自己的／进程／—）；`supported`（进程自己的／进程／—）；`tables`（进程自己的／进程／—）；`tails`（进程自己的／进程／—）；`templates`（进程自己的／进程／—）；`unsettled`（进程自己的／进程／—）；`validItemCounts`（进程自己的／进程／—）；`waits`（进程自己的／进程／—）；`waking`（进程自己的／进程／—）；`watching`（进程自己的／进程／—） |
 | `calendar` | `ACTIONS`（固定的／进程／—）；`pending`（进程自己的／进程／—） |
 | `schedule` | `AFTER_RECEIPTS`（固定的／进程／—）；`byTenant`（进程自己的／进程／—）；`current`（进程自己的／进程／—）；`exits`（进程自己的／进程／—）；`opened`（进程自己的／进程／—）；`pending`（进程自己的／进程／—）；`runs`（进程自己的／进程／—） |
 | `notification` | `down`（进程自己的／进程／—）；`listeners`（进程自己的／进程／—）；`looked`（作业／租户／e-gaps）；`missed`（进程自己的／进程／—）；`pending`（进程自己的／进程／—）；`placed`（进程自己的／进程／—）；`scheduled`（进程自己的／进程／—）；`waits`（进程自己的／进程／—） |

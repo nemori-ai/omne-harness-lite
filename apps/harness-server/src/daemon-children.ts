@@ -2,6 +2,8 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import type { S0Record } from './run.ts'
 import { labelOf, type ChildName } from './workers.ts'
 import { envOfChild } from './child-env.ts'
+import { tellChild } from './parent-channel.ts'
+import { STOP_WORD } from './stop-requests.ts'
 
 export type ChildRole = ChildName['role']
 
@@ -203,13 +205,36 @@ export function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T | un
 
 export type ChildEnd = Readonly<{ overall: 'settled' | 'incomplete'; report?: S0Record }>
 
+/** The stop is asked for again: from then on a child has `limitMs`, whatever it was given before. */
+export type Sooner = Readonly<{ stopNow: AbortSignal; limitMs: number }>
+
+async function leaves(child: Child, deadlineMs: number, sooner?: Sooner): Promise<boolean> {
+  const exited = child.exited.then(() => true)
+  const waits = withDeadline(exited, deadlineMs)
+  if (sooner === undefined) return (await waits) === true
+  const { stopNow, limitMs } = sooner
+  const again = Promise.withResolvers<'again'>()
+  const asked = () => again.resolve('again')
+  if (stopNow.aborted) asked()
+  else stopNow.addEventListener('abort', asked, { once: true })
+  const first = await Promise.race([waits, again.promise])
+  stopNow.removeEventListener('abort', asked)
+  return (first === 'again' ? await withDeadline(exited, limitMs) : first) === true
+}
+
 /** Asks one child to stop and waits for it; past the deadline it is killed. */
-export async function stopChild(child: Child, deadlineMs: number): Promise<ChildEnd> {
+export async function stopChild(
+  child: Child,
+  deadlineMs: number,
+  sooner?: Sooner,
+): Promise<ChildEnd> {
   const gone =
     typeof child.process.exitCode === 'number' || typeof child.process.signalCode === 'string'
   if (!gone) {
-    child.process.kill('SIGTERM')
-    if ((await withDeadline(child.exited, deadlineMs)) === undefined) {
+    if (child.role === 'storage' && child.process.connected)
+      tellChild(child.process, { control: STOP_WORD })
+    else child.process.kill('SIGTERM')
+    if (!(await leaves(child, deadlineMs, sooner))) {
       child.process.kill('SIGKILL')
       await child.exited
     }

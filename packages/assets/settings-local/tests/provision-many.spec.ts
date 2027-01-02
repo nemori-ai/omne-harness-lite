@@ -302,6 +302,43 @@ describe('provisionMany', () => {
     expect(snapshot(w)).toEqual(before)
   })
 
+  it('takes a version worded otherwise only from who makes it out of what it means, and never one that means something else', async () => {
+    const w = await open()
+    const first = recordWith(w, 'preferences')
+    const reword = (title: string) => ({
+      ...first,
+      definition: {
+        ...first.definition,
+        groups: first.definition.groups.map(group => ({ ...group, title })),
+      },
+    })
+    const give = (operationId: string, record: typeof first, versionOfMeaning?: true) =>
+      w.owner.provisionMany({
+        operationId,
+        items: [{ record, ...(versionOfMeaning === undefined ? {} : { versionOfMeaning }) }],
+      })
+    const refused = { kind: 'rejected', reason: 'definition_changed' }
+    expect(await give('p1', first)).toMatchObject({ kind: 'committed' })
+    expect(await give('p2', reword('Said otherwise'))).toEqual(refused)
+    expect(
+      await give('p3', { ...first, definition: { ...first.definition, items: [] } }, true),
+    ).toEqual(refused)
+    expect(await give('p4', reword('Said otherwise'), true)).toMatchObject({
+      kind: 'committed',
+      changed: true,
+    })
+    expect(await w.owner.readTarget(first.target)).toMatchObject({
+      kind: 'found',
+      projection: { definition: { version: '1', groups: [{ title: 'Said otherwise' }] } },
+    })
+    // Another version between the two does not make the first one unknown.
+    expect(await give('p5', recordWith(w, 'preferences', '2'))).toMatchObject({ kind: 'committed' })
+    expect(await give('p6', reword('And once more'), true)).toMatchObject({
+      kind: 'committed',
+      changed: true,
+    })
+  })
+
   it('matches the per-item reference flow on random batches', async () => {
     const left = await open()
     const right = await openPreparedTargetWorld({

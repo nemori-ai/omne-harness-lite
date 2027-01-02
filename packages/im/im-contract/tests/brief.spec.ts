@@ -26,7 +26,8 @@ it('a permission is kept under the account, the kind of place and its id', () =>
 })
 
 it('says why only drafts may go: who reads along comes before how old it is', () => {
-  const why = (outsiders: boolean, onlyDrafts: boolean) => draftsOnly({ outsiders, onlyDrafts })
+  const why = (outsiders: boolean, onlyDrafts: boolean) =>
+    draftsOnly({ outsiders, onlyDrafts }, false)
   expect([why(false, false), why(true, false), why(false, true), why(true, true)]).toEqual([
     null,
     'outsiders',

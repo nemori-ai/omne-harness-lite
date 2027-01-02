@@ -135,9 +135,10 @@ async function runShow(invocation: Invocation, output: CliOutput): Promise<ExitC
   return written(name, callSummary((result.body as { call: CallView }).call), code, output)
 }
 
-type Block = Readonly<{ kind?: unknown; text?: unknown }>
+type Block = Readonly<{ kind?: unknown; id?: unknown; text?: unknown }>
 
 function blockText(block: Block): string {
+  if (typeof block.id === 'string' && block.id.startsWith('omne.')) return ''
   return block.kind === 'text' && typeof block.text === 'string'
     ? block.text
     : `[${String(block.kind)} block]\n`

@@ -131,6 +131,16 @@ describe('the pending inputs of a session, as the log accepted them', () => {
     expect(previewOf(ordinaryInput('a', exact).message)).toBe(exact)
   })
 
+  it('leaves out a text an app draws beside the words; words heard in a live call, for a person alone, are shown', () => {
+    const base = ordinaryInput('a').message
+    const forPerson = { toHuman: true, toModel: false }
+    const calls = { kind: 'text', id: 'b2', visibility: forPerson, text: '{"calls":[]}' }
+    const said = { ...calls, id: 'b1', visibility: { toHuman: true, toModel: true }, text: 'done' }
+    expect(previewOf({ ...base, blocks: [said, calls] } as never)).toBe('done')
+    const heard = { ...calls, text: 'hello' }
+    expect(previewOf({ ...base, blocks: [heard] } as never)).toBe('hello')
+  })
+
   it('reads an acceptance only from a routed row that names an input', () => {
     const user = row('3', {
       kind: 'message.user',

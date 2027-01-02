@@ -81,7 +81,7 @@ const BODY_LIMITS = Object.freeze({
 })
 
 type Verdict =
-  | Readonly<{ ok: true }>
+  | Readonly<{ ok: true; asks?: readonly MemberSettingItem[] }>
   | Readonly<{ unfit: string }>
   | Readonly<{ unavailable: true }>
 
@@ -95,6 +95,17 @@ function said(rejection: PackageRejection): string {
   return rejection.kind === 'source-failed' ? `source-failed:${rejection.failure}` : rejection.kind
 }
 
+async function asksOf(
+  contract: BodyContract,
+  body: JsonValue,
+  key: string,
+): Promise<readonly MemberSettingItem[]> {
+  const declared = await contract.settings?.(body, { capabilityName: key })
+  return (declared?.items ?? [])
+    .filter(({ presentation }) => presentation.byPerson === true)
+    .map(item => ({ category: contract.category, key, item }))
+}
+
 async function judgeDirectory(
   contract: BodyContract,
   pkg: PackageReader,
@@ -102,7 +113,7 @@ async function judgeDirectory(
   key: string,
 ): Promise<Verdict> {
   const judged = await judgePackageContent(contract, withinDirectory(pkg, directory), key)
-  if ('ok' in judged) return FIT
+  if ('ok' in judged) return { ok: true, asks: await asksOf(contract, judged.ok.body, key) }
   const { failure } = judged
   return failure.kind === 'source-failed' && failure.failure === 'unavailable'
     ? { unavailable: true }
@@ -218,9 +229,38 @@ async function readPackage(
   const unfit = fault(read.manifest)
   if (unfit !== null) return invalid(unfit)
   const body = readBodyText(text, BODY_LIMITS)
+  if (body.kind === 'ok' && asksIn(body.value) !== null)
+    return invalid(`${MANIFEST_FILE} has the field ${ASKS}, which only the host keeps`)
   return body.kind === 'ok'
     ? succeed({ manifest: read.manifest, body: body.value })
     : invalid(`the manifest is beyond what a body may be: ${body.kind}`)
+}
+
+const ASKS = 'memberAsks'
+
+function withAsks(
+  body: JsonValue,
+  asks: readonly MemberSettingItem[],
+): Outcome<JsonValue, PackageRejection> {
+  if (asks.length === 0 || body.kind !== 'object') return succeed(body)
+  const read = readBodyText(JSON.stringify(asks), BODY_LIMITS)
+  return read.kind === 'ok'
+    ? succeed({ ...body, entries: [...body.entries, { key: ASKS, value: read.value }] })
+    : invalid(`what its members ask a person is beyond what a body may be: ${read.kind}`)
+}
+
+/** The manifest as its author wrote it, without what the host keeps beside it. */
+export const writtenText = ({ entries }: Extract<JsonValue, { kind: 'object' }>): string =>
+  writeJsonText({
+    kind: 'object',
+    entries: entries.filter(({ key }) => key !== 'manifest' && key !== ASKS),
+  })
+
+function asksIn(body: unknown): readonly MemberSettingItem[] | null {
+  const tree = body as JsonValue | null
+  if (typeof tree !== 'object' || tree?.kind !== 'object') return null
+  const kept = tree.entries.find(({ key }) => key === ASKS)?.value
+  return kept === undefined ? null : (JSON.parse(writeJsonText(kept)) as MemberSettingItem[])
 }
 
 function layoutOf(categories: CategoryView, namespace: string, fault: Fault): PackageLayout {
@@ -232,14 +272,16 @@ function layoutOf(categories: CategoryView, namespace: string, fault: Fault): Pa
     async inspect(pkg) {
       const read = await readPackage(pkg, fault)
       if (!('ok' in read)) return read
+      const asks: MemberSettingItem[] = []
       for (const placed of membersOf(read.ok.manifest)) {
         const verdict = await judgeMember(categories, placed, pkg)
         if ('unavailable' in verdict) return UNAVAILABLE
         const { at, member } = placed
         if ('unfit' in verdict)
           return invalid(`${at} (${member.point}, ${member.key}): ${verdict.unfit}`)
+        asks.push(...(verdict.asks ?? []))
       }
-      return succeed(read.ok.body)
+      return withAsks(read.ok.body, asks)
     },
   }
 }
@@ -249,8 +291,7 @@ function manifestOf(body: unknown): PluginManifest | string {
   const tree = body as JsonValue | null
   if (typeof tree !== 'object' || tree === null || tree.kind !== 'object')
     return 'the body is not a manifest'
-  const written = tree.entries.filter(entry => entry.key !== 'manifest')
-  const read = readManifest(writeJsonText({ kind: 'object', entries: written }))
+  const read = readManifest(writtenText(tree))
   return read.kind === 'read' ? read.manifest : read.reason
 }
 
@@ -390,6 +431,14 @@ const manifestShape: Shape = {
             },
           },
         },
+      },
+    },
+    [ASKS]: {
+      optional: true,
+      shape: {
+        kind: 'opaque',
+        name: 'questions of its members',
+        says: 'kept by the host: what the directories of its members have a person decide',
       },
     },
     manifest: {
@@ -560,42 +609,67 @@ export async function memberSettingItems(
   return found.flat()
 }
 
-const memberGroup = (category: string, key: string) => ({
+type Group = SettingDefinitions['groups'][number]
+
+const memberGroup = (category: string, key: string): Omit<Group, 'order'> => ({
   id: `${category}:${key}`,
   parentId: null,
   title: key,
   description: `这份 plugin 带来的 ${key}（${category}）要的秘密。`,
 })
+const asksGroup = (category: string, key: string): Omit<Group, 'order'> => ({
+  id: `${category}:${key}:asks`,
+  parentId: null,
+  title: key,
+  description: `这份 plugin 带来的 ${key} 想请你放行的事，缺省都关着。`,
+})
 
-function secretSettings(
+function ofMembers(members: readonly MemberSettingItem[], groupOf: typeof memberGroup) {
+  const groups = new Map(
+    members.map(({ category, key }) => [groupOf(category, key).id, { category, key }]),
+  )
+  return {
+    groups: [...groups.values()].map(({ category, key }) => groupOf(category, key)),
+    items: members.map(({ category, key, item }) => ({
+      ...item,
+      id: memberItemId(category, key, item.id),
+      groupId: groupOf(category, key).id,
+    })),
+  }
+}
+
+const titled = ({ category, key, item }: MemberSettingItem): MemberSettingItem => ({
+  category,
+  key,
+  item: {
+    ...item,
+    presentation: { ...item.presentation, title: `${key}：${item.presentation.title}` },
+  },
+})
+
+function settingsOf(
   manifest: PluginManifest,
   members: readonly MemberSettingItem[],
+  asks: readonly MemberSettingItem[],
 ): SettingDefinitions | null {
   const credentials = manifest.server?.outbound?.credentials ?? []
-  const secrets = members.filter(({ item }) => item.sensitivity === 'secret')
+  const secrets = members.filter(({ item }) => item.sensitivity === 'secret').map(titled)
   const oauth = oauthItems(manifest)
-  if (credentials.length === 0 && secrets.length === 0 && oauth.length === 0) return null
-  const groups = [...new Set(secrets.map(({ category, key }) => `${category}\n${key}`))]
-    .map(text => text.split('\n') as [string, string])
-    .map(([category, key], index) => ({ ...memberGroup(category, key), order: index + 1 }))
+  if (credentials.length + secrets.length + oauth.length + asks.length === 0) return null
+  const secret = ofMembers(secrets, memberGroup)
+  const asked = ofMembers(asks, asksGroup)
   const content = {
     providerId: OUTBOUND_SETTINGS,
     definitionId: manifest.name,
     groups: [
       ...(credentials.length === 0 ? [] : [OUTBOUND_GROUP(manifest.name)]),
       ...(oauth.length === 0 ? [] : [OAUTH_SETTINGS_GROUP(manifest.name)]),
-      ...groups,
-    ],
-    items: [
-      ...credentials.map(credentialItem),
-      ...oauth,
-      ...secrets.map(({ category, key, item }) => ({
-        ...item,
-        id: memberItemId(category, key, item.id),
-        groupId: memberGroup(category, key).id,
-        presentation: { ...item.presentation, title: `${key}：${item.presentation.title}` },
+      ...[...secret.groups, ...asked.groups].map((group, index) => ({
+        ...group,
+        order: index + 1,
       })),
     ],
+    items: [...credentials.map(credentialItem), ...oauth, ...secret.items, ...asked.items],
   }
   const version = digestBytes(new TextEncoder().encode(JSON.stringify(content)))
   return { ...content, version }
@@ -648,7 +722,7 @@ export function pluginBodyContract(
     async settings(body) {
       const manifest = manifestOf(body)
       if (typeof manifest === 'string') throw new Error(manifest)
-      return secretSettings(manifest, await memberSettingItems(categories, body))
+      return settingsOf(manifest, await memberSettingItems(categories, body), asksIn(body) ?? [])
     },
   }
 }

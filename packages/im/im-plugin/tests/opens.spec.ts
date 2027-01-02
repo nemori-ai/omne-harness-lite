@@ -1,6 +1,13 @@
+import { tenantCodec } from '@omne-harness/legal-identity'
 import { describe, expect, it } from 'vitest'
+import { imSettings } from '../src/settings.ts'
 import { createOpens, replyCreation } from '../src/opens.ts'
 
+const parsed = tenantCodec.parse(
+  '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}',
+)
+if (!parsed.ok) throw new Error('illegal test tenant')
+const TENANT = parsed.value
 const AGENT = {
   mapped: { candidate: { name: 'im-reply' }, execution: {}, entryContract: {} },
   modes: {
@@ -46,10 +53,13 @@ type Made = Readonly<{ ok: null }> | Readonly<{ failure: { kind: string } }>
 function opening(more: Record<string, unknown> = {}) {
   const created: Record<string, unknown>[] = []
   const warned: string[] = []
+  const named: string[] = []
   const state = {
     agent: AGENT as unknown,
     made: { ok: null } as Made,
     isUp: true,
+    agents: undefined as unknown,
+    basis: null as unknown,
     ...more,
   }
   const create = async (input: Record<string, unknown>) => {
@@ -62,11 +72,24 @@ function opening(more: Record<string, unknown> = {}) {
   }
   const opens = createOpens(ctx as never, {
     system: () => 'the IM',
-    agentNow: async () => state.agent as never,
+    agentNow: async (_ctx, _tenant, name) => {
+      if (name !== 'im-reply') named.push(name)
+      const known = state.agents as Record<string, unknown> | undefined
+      return (known === undefined ? state.agent : known[name]) as never
+    },
     initialization: () => 'registered' as never,
+    settingBasis: async () => state.basis,
+    defaultAgent: () => 'general-purpose',
   })
-  const asked = { tenant: 't', session: 's', operation: 'o', title: 'x', shows: SHOWS } as never
-  return { created, warned, asked, opens }
+  const asked = {
+    tenant: TENANT,
+    session: 's',
+    operation: 'o',
+    title: 'x',
+    shows: SHOWS,
+    what: 'reply',
+  } as never
+  return { created, warned, named, asked, opens }
 }
 
 describe('opening it', () => {
@@ -108,5 +131,55 @@ describe('opening it', () => {
     const { asked, opens, warned } = opening(more)
     expect(await opens(asked)).toBe(answer)
     if (answer === 'refused') expect(warned).toHaveLength(1)
+  })
+})
+
+/** A reading of the settings of the IM, as the settings give one. */
+const basisOf = (value: unknown) => ({
+  views: [
+    {
+      definition: imSettings,
+      state: {
+        sources: [
+          {
+            id: 'tenant',
+            values: [{ itemId: 'work-agent', value: { kind: 'value', value }, locked: false }],
+          },
+        ],
+      },
+    },
+  ],
+})
+
+describe('opening one that makes something for a colleague', () => {
+  const job = (asked: object) => ({ ...asked, what: 'job' }) as never
+
+  it('may write in the workspace of the note, and still asks before it does what a person has to let', async () => {
+    const { created, asked, opens } = opening()
+    expect(await opens(job(asked))).toBe('open')
+    const [{ creation }] = created as [{ creation: Record<string, unknown> }]
+    expect(creation).toMatchObject({
+      definition: { name: 'work' },
+      attendance: 'attended',
+      modes: { value: { permission: 'auto_permission' } },
+      emptied: true,
+    })
+    expect(creation).not.toHaveProperty('sealed')
+  })
+
+  it.each([
+    ['my-own', { 'my-own': AGENT, work: AGENT, 'general-purpose': AGENT }, 'my-own'],
+    ['gone', { work: AGENT, 'general-purpose': AGENT }, 'work'],
+    ['gone', { 'general-purpose': AGENT }, 'general-purpose'],
+  ])('is done by %s, or whoever is there', async (name, agents, by) => {
+    const { created, asked, opens } = opening({ agents, basis: basisOf(name) })
+    expect(await opens(job(asked))).toBe('open')
+    expect(created).toMatchObject([{ creation: { definition: { name: by } } }])
+  })
+
+  it('is tried again while nobody is there to do it', async () => {
+    const { asked, opens, named } = opening({ agents: {} })
+    expect(await opens(job(asked))).toBe('unknown')
+    expect(named).toEqual(['work', 'general-purpose'])
   })
 })

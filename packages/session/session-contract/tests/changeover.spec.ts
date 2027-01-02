@@ -159,7 +159,7 @@ describe('what goes on with the work', () => {
       disposition: evidence('completed'),
       end: null,
     } as const
-    expect(observe(closing, () => ends, null)).toMatchObject({
+    expect(observe(closing, () => ends, { derived: null })).toMatchObject({
       kind: 'refused',
       failure: { kind: 'unavailable', owner: INTAKE_GUARD_OWNER },
     })

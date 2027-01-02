@@ -35,6 +35,7 @@ function settingsView(
   const { definition, definitionRef } = version.declaration
   const view = SettingsTargetProjectionSchema.parse({
     target,
+    asset: { category: holding.category, name: holding.name },
     enabled: holding.enabled,
     definition,
     definitionRef,

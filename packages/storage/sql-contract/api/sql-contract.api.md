@@ -1012,6 +1012,8 @@ export type StorageCloseResult = Readonly<{
 }> | Readonly<{
     kind: 'incomplete';
     residuals: readonly StorageResidual[];
+    waitsFor: 'workers' | 'last-sync';
+    lateMs: number;
 }>;
 export type StorageReadCount = Readonly<{
     domain: string;
