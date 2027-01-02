@@ -32,7 +32,7 @@ async function standing(config: unknown = {}) {
   return { ctx, fiber, placed }
 }
 
-it('puts one engine, a converter for each kind and a comparer for each extension, and nothing else', async () => {
+it('puts one engine, a converter for each kind and a comparer for each extension and the skill, and nothing else', async () => {
   const { placed } = await standing()
   expect(
     placed()
@@ -44,6 +44,7 @@ it('puts one engine, a converter for each kind and a comparer for each extension
     'media.converters/office-word',
     'media.engines/office.read-text',
     'plugin.plugins/office-files',
+    'skill.skills/office-files',
     ...['docm', 'docx', 'pptm', 'pptx', 'xlsm', 'xlsx'].map(each => `tool.file-comparers/${each}`),
   ])
 })

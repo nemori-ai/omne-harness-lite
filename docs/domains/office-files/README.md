@@ -63,7 +63,7 @@ flowchart LR
 
 1. 人拖来一份文件，或 agent 打开工作区里的一份。媒体照转换件的规则，用这里放的转换引擎转成带位置的文字。
 2. agent 按内容找文件。执行环境走到一份读不成文字的文件，经端口问它的文字；装配拿打开时用的同一个转换引擎去答，所以两边写法相同。
-3. agent 改，经 Shell 跑脚本比与查，经工具 `Office` 重算与看图。
+3. agent 改，只换几处的经 Shell 跑脚本；经工具 `Office` 重算、看图与查。
 4. agent 交付，写明[底本](../../../.meta_harness/design/ubiquitous_language/terms/record-and-context.md#ul-base-file--底本--base-file)与想改的几处。工具 Files 取这种文件的比法，比过再交。
 
 精确规则见[包组规格](../../../packages/office-files/SPEC.md)。

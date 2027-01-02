@@ -17,6 +17,8 @@ tmp/
 /apps/harness-server/stock-*/
 /packages/computer/computer-helper/out/
 /packages/computer/computer-testbed/out/
+# 说明书 office-files 里的脚本，由成员的 build 从源码打包
+/packages/office-files/office-files-plugin/skills/office-files/scripts/
 # 桌面应用端到端用例的产物（pnpm run test:e2e）
 /apps/desktop/test-results/
 # pnpm run closeout:mutation（pqw 的差分变异）的 sandbox（与成员同深度，跑完删掉；被打断时可能留下）
