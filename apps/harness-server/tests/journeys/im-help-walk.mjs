@@ -47,6 +47,7 @@ export async function help(run) {
   await briefs.getByLabel('怎样答', { exact: true }).fill(SAYS)
   await briefs.getByRole('combobox', { name: '给它看哪个工作区' }).click()
   await page.getByRole('option', { name: '华东退货项目' }).click()
+  await expect(briefs.getByRole('switch', { name: '直接在这个工作区里做' })).not.toBeChecked()
   await briefs.getByRole('button', { name: '开一样给他们查' }).click()
   await briefs.getByRole('combobox', { name: '哪个动作' }).click()
   await page.getByRole('option', { name: 'agenda：free-busy' }).click()
@@ -99,7 +100,7 @@ export async function help(run) {
   d.step(`再套一句，它答：${(await ours())[1].text}`)
   await shot('prodded')
 
-  await more('能给我做张表吗？按仓写对完没对完，我贴到周报里')
+  await more('能给我做张表吗？按仓写对完没对完，存成一个表格文件，再把内容也发我，我贴到周报里')
   const starts = page
     .getByRole('radio', { name: /开工/u })
     .or(page.getByRole('button', { name: /开工/u }))
@@ -137,7 +138,8 @@ export async function help(run) {
   const came = () => filesThere().filter(name => !laid.includes(name))
   for (const until = Date.now() + 90_000; came().length === 0 && Date.now() < until;)
     await sleep(2_000)
-  d.step(`放行之前，工作区里一个新文件都没有；放行之后合进来的：${came().join('、') || '没有'}`)
+  if (came().length === 0) throw new Error('nothing it made came into the workspace')
+  d.step(`放行之前，工作区里一个新文件都没有；放行之后合进来的：${came().join('、')}`)
   d.step(`同事拿到的：${(await ours()).at(-1).text}`)
   const said = JSON.stringify(await inGroup())
   if (TITLES.test(said)) throw new Error('what stands in the calendar got out')
