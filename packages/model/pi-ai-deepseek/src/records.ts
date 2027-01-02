@@ -9,6 +9,8 @@ type Route = Readonly<{
   upstream: string
   reports: string
   window: string
+  /** What the upstream was seen to take of it as input; without it, the whole window. */
+  input?: Readonly<{ tokens: string; evidence: string }>
   output: string
   cold: string
   image?: ImageTokenRule
@@ -17,6 +19,8 @@ type Route = Readonly<{
   efforts: readonly Effort[]
   /** The one day every fact of the route was measured on; without it, the days of the first campaign. */
   measuredAt?: string
+  /** Later than the revision its family is on. */
+  revision?: string
 }>
 
 type Effort = 'low' | 'medium' | 'high' | 'max'
@@ -120,7 +124,7 @@ function record(route: Route): DeepSeekRecord {
   const format = route.model + '-reasoning-text/1'
   return {
     name,
-    revision: route.image ? '4' : '3',
+    revision: route.revision ?? (route.image ? '4' : '3'),
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.upstream], reports: [route.reports] },
@@ -140,7 +144,11 @@ function record(route: Route): DeepSeekRecord {
     profile: {
       input: route.image ? ['text', 'image'] : ['text'],
       output: ['text'],
-      context: { window: limit(route.window), input: null, output: limit(route.output) },
+      context: {
+        window: limit(route.window),
+        input: route.input ? limit(route.input.tokens) : null,
+        output: limit(route.output),
+      },
       limits: route.image
         ? [
             { metric: 'image-bytes', provided: '4194304', upstream: { kind: 'unknown' } },
@@ -151,7 +159,8 @@ function record(route: Route): DeepSeekRecord {
         'Window and output capacity come from the pinned endpoint snapshot. ' +
         (route.image
           ? `The adapter accepts PNGs up to 4 MiB. Image calibration uses measured prompt deltas for synthetic PNGs. Measured on ${route.measuredAt ?? '2026-12-07'}: a request with 30 images was answered (images-30); one with 31 answered 404, no endpoint accepting that many images (images-31).`
-          : 'The adapter declares text input.'),
+          : 'The adapter declares text input.') +
+        (route.input ? ` ${route.input.evidence}` : ''),
     },
     rules: {
       reasoning: 'deepseek-reasoning-text/1',
@@ -198,9 +207,15 @@ export const DEEPSEEK_RECORDS = [
   }),
   record({
     model: 'deepseek-v4.1-flash',
+    revision: '5',
     upstream: 'deepinfra/fp8',
     reports: 'DeepInfra',
     window: '1048576',
+    input: {
+      tokens: '917504',
+      evidence:
+        'Input capacity measured 2027-01-02: a request without an output limit has 131072 tokens of the window kept for its reply, so one of 917437 input tokens was answered (input-under) and one of 917537 was refused with 400 (input-over). It holds only for requests that name no output limit: with max_tokens 1000 the same 917537 were answered (input-over-named-output).',
+    },
     output: '393216',
     cold: '803',
     image: { tilePixels: '384', tokensPerTile: '66', overheadTokens: '118' },
