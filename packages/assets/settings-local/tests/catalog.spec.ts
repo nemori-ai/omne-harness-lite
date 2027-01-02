@@ -297,7 +297,7 @@ it('a page ends at fewer targets where what was set of them takes too much, and 
   const read = pages
     .flat()
     .map(target => (JSON.parse(target) as { definitionId: string }).definitionId)
-  expect(read.toSorted()).toEqual([...names, w.change.target.definitionId].toSorted())
+  expect(read.toSorted()).toEqual([definition.definitionId, ...names].toSorted())
   expect(pages.length).toBeGreaterThan(1)
 }, 60_000)
 it('a page may begin with the independent target at its key, or after it', async () => {
