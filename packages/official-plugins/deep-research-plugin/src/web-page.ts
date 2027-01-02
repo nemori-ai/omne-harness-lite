@@ -9,8 +9,8 @@ export type SessionAsking = Parameters<SessionContextBlock['read']>
 export type ResearchHost = Readonly<{
   /** The value of a setting in effect for a session; null when the session cannot have it of its own, undefined when it cannot be read now. */
   settingOf(ctx: Context, setting: SettingName, ...asking: SessionAsking): Promise<unknown>
-  /** Whether the researcher leads the session a loop extension is called for; false when it cannot be told now. */
-  isLed(ctx: Context, given: unknown): Promise<boolean>
+  /** Whether the agent of the session a loop extension is called for names it itself; false when it cannot be told now. */
+  isNamedBy(ctx: Context, given: unknown, extension: string): Promise<boolean>
 }>
 
 export const WEB_PAGE_BLOCK = 'deep-research.web-page'

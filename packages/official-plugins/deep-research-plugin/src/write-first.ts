@@ -85,7 +85,7 @@ const due = (minutes: number): string =>
 const minutesOf = ({ since }: Turn, now: number): number =>
   since === null ? 0 : Math.floor((now - since) / 60_000)
 
-function open(turn: Turn, now: number, isLed: () => Promise<boolean>): void {
+function open(turn: Turn, now: number, isNamed: () => Promise<boolean>): void {
   turn.holding = NO
   if (minutesOf(turn, now) < UNWRITTEN_MINUTES) return
   if (turn.held === HELD_BATCHES) {
@@ -94,12 +94,12 @@ function open(turn: Turn, now: number, isLed: () => Promise<boolean>): void {
     return
   }
   turn.held += 1
-  turn.holding = isLed()
+  turn.holding = isNamed()
 }
 
-/** The user may look in or stop it at any time. `isLed`: what the researcher sends out passes here too, and writes no answer. */
+/** The user may look in or stop it at any time. `isNamed`: what such an agent sends out passes here too, and writes no answer. */
 export function writeFirst(
-  isLed: (given: unknown) => Promise<boolean>,
+  isNamed: (given: unknown) => Promise<boolean>,
   clock: () => number = () =>
     /* wall-clock: operation-timing -- how long a turn looked things up without writing them down */ Date.now(),
 ): Invoke {
@@ -131,7 +131,7 @@ export function writeFirst(
     const batch = JSON.stringify(subject.batch)
     if (batch !== turn.batch) {
       turn.batch = batch
-      open(turn, now, () => isLed(given))
+      open(turn, now, () => isNamed(given))
     }
     if (await turn.holding) return due(minutesOf(turn, now))
     turn.since ??= now

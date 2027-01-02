@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { HELD_BATCHES, UNWRITTEN_MINUTES, writeFirst } from '../src/write-first.ts'
 
 /** One process that leads inquiries, as the loop asks it. */
-function researching(isLed: (given: unknown) => Promise<boolean> = async () => true) {
+function researching(isNamed: (given: unknown) => Promise<boolean> = async () => true) {
   let now = 0
   let batches = 0
-  const invoke = writeFirst(isLed, () => now)
+  const invoke = writeFirst(isNamed, () => now)
   const batch = (turn: string, ...calls: readonly (readonly [string, object])[]) => {
     const ids = calls.map((_, at) => `b${String(batches)}/${String(at)}`)
     batches += 1

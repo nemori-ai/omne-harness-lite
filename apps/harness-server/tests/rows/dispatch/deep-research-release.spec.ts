@@ -35,14 +35,29 @@ const HOUSE = 'What our purchasing asks of every supplier.'
 const toldOfPage = (asked: Asked | undefined): string | null =>
   [...(asked?.transcript ?? '').matchAll(/"wanted":(true|false)/gu)].at(-1)?.[1] ?? null
 
-async function publishSkill(tree: ReleaseTree, name: string, description: string): Promise<void> {
+async function publish(tree: ReleaseTree, asset: string, file: string, text: string) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'deep-research-release-')))
-  writeFileSync(
-    join(dir, 'SKILL.md'),
+  writeFileSync(join(dir, file), text)
+  await cliOk(tree, ['asset', 'create', asset, '--dir', dir])
+}
+const publishSkill = (tree: ReleaseTree, name: string, description: string) =>
+  publish(
+    tree,
+    `skill:${name}`,
+    'SKILL.md',
     `---\nname: ${name}\ndescription: ${description}\n---\nAsk for three years of accounts.\n`,
   )
-  await cliOk(tree, ['asset', 'create', `skill:${name}`, '--dir', dir])
-}
+/** An agent of the user's own that names the check of the researcher. */
+const AUDITOR = `---
+name: auditor
+type: master
+summary: Reads the accounts of suppliers.
+references:
+  - { category: tool, name: Files, resident: true }
+  - { category: loop-extension, name: research-write-first }
+---
+You read accounts.
+`
 
 it(
   'the researcher starts with what the tenant holds beside its own, is told whether the page of a report is wanted as a person switches it for one conversation or for all, and tells no other session (DR-4, DR-6)',
@@ -145,7 +160,7 @@ it(
 )
 
 it(
-  'what the researcher found for a while goes into its file before it looks up more; what it sends out and every other agent look on (DR-8)',
+  'what the researcher found for a while goes into its file before it looks up more; so does an agent of the user that names the check; what it sends out and every other agent look on (DR-8)',
   { tags: ['slow'], timeout: 240_000 },
   async () => {
     const now = Date.now.bind(Date)
@@ -181,6 +196,8 @@ it(
         const written = files('write', { path: 'found.md', text: 'So far.', mode: 'create' })
         expect(await run(researcher, looksOn[0], [written], looksOn[1])).not.toContain(HELD)
         expect(await run(await sessionOf('coding'), ...looksOn)).not.toContain(HELD)
+        await publish(tree, 'AgentDefinition:auditor', 'AGENT.md', AUDITOR)
+        expect(await run(await sessionOf('auditor'), ...looksOn)).toContain(HELD)
 
         const sender = await sessionOf('deep-research')
         const instruction = plan(...looksOn)

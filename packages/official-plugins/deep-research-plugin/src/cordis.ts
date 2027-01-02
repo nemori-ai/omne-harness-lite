@@ -26,7 +26,7 @@ import { RESEARCHER, reportSettings } from './settings.ts'
 import { WRITE_FIRST, writeFirst } from './write-first.ts'
 import { WEB_PAGE_BLOCK, webPageBlock, type ResearchHost } from './web-page.ts'
 
-export { reportSettings, RESEARCHER, WEB_PAGE } from './settings.ts'
+export { reportSettings, WEB_PAGE } from './settings.ts'
 export type { ResearchHost, SessionAsking } from './web-page.ts'
 
 const agent = (name: string) => ({
@@ -100,7 +100,7 @@ export const deepResearch = (host: ResearchHost): OfficialPlugin =>
       item(LOOP_EXTENSION_BUILTINS_POINT, WRITE_FIRST, loopExtensionBuiltinsKey, ctx =>
         ctx.loopExtensionBuiltins.register(
           WRITE_FIRST,
-          writeFirst(given => host.isLed(ctx, given)),
+          writeFirst(given => host.isNamedBy(ctx, given, WRITE_FIRST)),
         ),
       ),
     ],
