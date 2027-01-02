@@ -1,3 +1,4 @@
+import { otherwiseElsewhere, shutElsewhere } from './check-elsewhere.ts'
 import { checkedCells } from './check-excel.ts'
 import { bareCharts, otherwiseShown } from './check-looks.ts'
 import { disagreeing, missingFrom, openIn, placeholdersIn, type Said } from './check-words.ts'
@@ -14,6 +15,7 @@ import type { PackageLimits } from './zip.ts'
 
 export type CheckName =
   | 'opens'
+  | 'opens-elsewhere'
   | 'formula-errors'
   | 'not-calculated'
   | 'numbers-among-formulas'
@@ -42,6 +44,7 @@ export type Checked = Readonly<{
 
 const WEIGHTS: Readonly<Record<CheckName, Check['weight']>> = {
   opens: 'trouble',
+  'opens-elsewhere': 'trouble',
   'formula-errors': 'trouble',
   'not-calculated': 'trouble',
   'numbers-among-formulas': 'notice',
@@ -94,7 +97,11 @@ function checksOf(pack: OfficePackage, required: readonly string[], room: number
       required.length === 0 ? 'nobody said what has to be there' : missingFrom(said, required),
     'numbers-disagree': disagreeing(said),
     'bare-charts': bareCharts(pack, reading),
-    'shown-otherwise': otherwiseShown(pack, cells?.functions ?? new Map()),
+    'opens-elsewhere': shutElsewhere(pack),
+    'shown-otherwise': [
+      ...otherwiseShown(pack, cells?.functions ?? new Map()),
+      ...otherwiseElsewhere(pack, cells?.sheets ?? [], reading),
+    ],
   }
 }
 

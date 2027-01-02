@@ -58,6 +58,7 @@ What breaks without a word:
 - **Rows or columns put in.** The library moves the cells. Formulas, chart ranges and names go on pointing at the old place.
 - **A formula you wrote has no value yet.** A program that does not calculate, such as a preview on a phone, can show it empty. `Office recalc` writes the values in.
 - **A number with its unit in the cell.** `31万` and `１２` are texts: a sum passes over them.
+- **Speaker notes that `python-pptx` writes.** It does not list their master, and Keynote then does not open the file at all. `office.mjs check` says which line to put in.
 - **A function or a font of one program only.** Older programs cannot calculate `XLOOKUP`, `LET` or `FILTER`, and a font that is missing gives every line another width.
 
 Ask the user first in two cases: the file is signed, and any change makes the signature void; or it has macros and rows or columns would move, because a macro can hold row numbers. Never write into a macro.
@@ -76,6 +77,6 @@ Ask the user first in two cases: the file is signed, and any change makes the si
 
 Charts, tables and slides stay things one can click and change. Never hand over a page as one picture.
 
-Files made this way have been tested only in the layout program behind the `Office` tool, not yet in Microsoft Office, WPS, or the programs of Apple, Google, Tencent and Feishu. Say so when it matters to the user which one they use.
+Files made this way have been opened in the layout program behind the `Office` tool and in Pages, Numbers and Keynote, not yet in Microsoft Office, WPS, or the programs of Google, Tencent and Feishu. Say so when it matters to the user which one they use. What `office.mjs check` tells of Pages, Numbers and Keynote counts when the file goes to somebody with a Mac, or you do not know to whom; in Pages the lines stand wider apart, so leave room at the foot of what has to be one page.
 
 When the user is there, wants slides and has not said what they should look like, show two or three first pages that differ much, and let them pick. When nobody is there, choose, and say what you chose.
