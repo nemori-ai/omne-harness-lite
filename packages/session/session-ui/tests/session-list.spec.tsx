@@ -83,12 +83,16 @@ describe('会话列表的顶上一行', () => {
     await settle()
     expect(document.activeElement).not.toBe(screen.getByRole('combobox', { name: '输入消息' }))
     act(() => (document.activeElement as HTMLElement | null)?.blur())
-    fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
+    const create = screen.getByRole('button', { name: '新建会话' }) as HTMLButtonElement
+    expect(create.disabled).toBe(false)
+    fireEvent.click(create)
+    expect(create.disabled).toBe(true)
     ;(await fake.next('create-session')).answer({
       outcome: 'succeeded',
       body: { session: 'ses_new', recovered: false },
     })
     await settle()
+    expect(create.disabled).toBe(false)
     expect(document.activeElement).toBe(screen.getByRole('combobox', { name: '输入消息' }))
   })
 })

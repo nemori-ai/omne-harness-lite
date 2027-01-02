@@ -237,7 +237,11 @@ describe('an archive is reconciled where it is asked only when nobody is left to
   }
   const calling = async () => (await withCall()).s.read()
   const waiting = async () =>
-    ({ ...(await atRest()), callWaits: [WAIT], callRegistrations: [INTENT] }) as WorkSnapshot
+    ({
+      ...(await atRest()),
+      callWaits: [WAIT],
+      callRegistrations: [INTENT],
+    }) as unknown as WorkSnapshot
 
   const stateOf = (snapshot: WorkSnapshot, intent: ControlIntent) => {
     const decision = decideControl(snapshot, intent, operationId('archive'), { compaction: null })
@@ -247,6 +251,17 @@ describe('an archive is reconciled where it is asked only when nobody is left to
       return 'ok' in read && read.ok.kind === 'control.requested' ? [read.ok.progress.state] : []
     })
   }
+
+  it('a stop of words that have not started is reconciled where it is asked', async () => {
+    const run = 'run-before' as RunId
+    const goingOn = { input: 'input-next', runs: [run] }
+    const snapshot = { ...(await atRest()), goingOn } as unknown as WorkSnapshot
+    const stop: ControlIntent = {
+      kind: 'control',
+      value: { kind: 'cancel-run', run, urgency: 'graceful' },
+    }
+    expect(stateOf(snapshot, stop)).toEqual(['reconciled'])
+  })
 
   it.each([
     ['at rest', atRest, 'reconciled'],
