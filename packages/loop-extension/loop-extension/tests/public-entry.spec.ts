@@ -12,5 +12,6 @@ it('exports the view rules, the gathering of the facts and the members of a posi
     'memberOfImplementation',
     'membersAt',
     'membersAtPoint',
+    'namedExtension',
   ])
 })

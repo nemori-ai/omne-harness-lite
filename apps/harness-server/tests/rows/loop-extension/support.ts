@@ -63,26 +63,52 @@ export async function tenantOf(tree: Tree) {
   ).management
   const holdings = new Map<string, string>()
 
-  /** Publishes a version of one extension and holds it; returns the version it got. */
-  async function publish(
-    declaration: LoopExtensionDeclaration<ExtensionPosition>,
-    files: Readonly<Record<string, string>> = {},
+  /** Publishes a version of one asset from these files and holds it; returns the version it got. */
+  async function hold(
+    category: string,
+    name: string,
+    files: Readonly<Record<string, string>>,
   ): Promise<string> {
-    const capability = capabilityId(LOOP_EXTENSION_CATEGORY, declaration.name)
+    const capability = capabilityId(category, name)
     if (!capability.ok) throw new Error('not a capability identity')
     const published = await publishing.publish({
-      operationId: operation(`publish-${declaration.name}`),
+      operationId: operation(`publish-${name}`),
       tenant: tenantRef,
       principal: access.principal,
       capability: capability.id,
-      content: {
-        kind: 'directory',
-        from: packageOf({ ...files, 'extension.json': JSON.stringify(declaration) }),
-      },
+      content: { kind: 'directory', from: packageOf(files) },
     })
     if (published.kind !== 'published') throw new Error(JSON.stringify(published))
-    holdings.set(declaration.name, published.holdingRef)
+    holdings.set(name, published.holdingRef)
     return published.version
+  }
+
+  const publish = (
+    declaration: LoopExtensionDeclaration<ExtensionPosition>,
+    files: Readonly<Record<string, string>> = {},
+  ): Promise<string> =>
+    hold(LOOP_EXTENSION_CATEGORY, declaration.name, {
+      ...files,
+      'extension.json': JSON.stringify(declaration),
+    })
+
+  /** Opens or closes a switch of an asset through the settings entry a person uses, and gives its answer. */
+  async function turn(
+    asset: Readonly<{ category: string; name: string }>,
+    itemId: string,
+    on: boolean,
+  ) {
+    const item = { ...access, owner: { kind: 'asset' as const, ...asset }, item: itemId }
+    const described = await settings.describe(item)
+    if (described.kind !== 'described') throw new Error(JSON.stringify(described))
+    const written = await settings.set({
+      ...item,
+      operation: operation(`turn-${asset.name}`),
+      expectedRevision: described.item.revision,
+      value: { kind: 'ordinary', value: on },
+    })
+    if (written.kind !== WRITTEN) throw new Error(JSON.stringify(written))
+    return written
   }
 
   /** Enables or disables the holding of one extension through the management entry a tenant uses. */
@@ -117,7 +143,7 @@ export async function tenantOf(tree: Tree) {
     return written
   }
 
-  return { tenantRef, access, publish, run, setEnabled }
+  return { tenantRef, access, publish, hold, turn, run, setEnabled }
 }
 
 /**

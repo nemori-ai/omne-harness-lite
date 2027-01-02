@@ -1327,6 +1327,29 @@ declare const settingView: {
                         ];
                     };
                 };
+                readonly unasked: {
+                    readonly rule: {
+                        readonly kind: 'array';
+                        readonly item: {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly by: {
+                                    rule: {
+                                        readonly kind: 'text';
+                                    };
+                                };
+                                readonly target: {
+                                    readonly rule: {
+                                        readonly kind: 'text';
+                                    };
+                                    readonly optional: true;
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 21;
+                };
             };
         },
         {
@@ -3726,6 +3749,10 @@ export declare const assetsProtocol: {
                             readonly pick: string;
                             readonly target: string;
                         }[];
+                        readonly unasked?: readonly {
+                            readonly by: string;
+                            readonly target?: string;
+                        }[];
                         readonly undeclared?: boolean;
                     } | {
                         readonly declaration: {
@@ -3908,6 +3935,10 @@ export declare const assetsProtocol: {
                         readonly targets?: readonly {
                             readonly pick: string;
                             readonly target: string;
+                        }[];
+                        readonly unasked?: readonly {
+                            readonly by: string;
+                            readonly target?: string;
                         }[];
                         readonly undeclared?: boolean;
                     } | {

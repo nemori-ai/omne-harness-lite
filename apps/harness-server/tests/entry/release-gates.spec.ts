@@ -125,6 +125,7 @@ const EXPECTED: Readonly<
     ['change', 'auto', ['publish', 'enable', 'disable', 'remove']],
     ['run-code', 'auto', ['publish', 'install', 'enable']],
     ['connect-source', 'ask', ['publish', 'enable']],
+    ['change-let-through', 'ask', ['publish', 'enable']],
     ['export', 'auto', ['export']],
     ['configure', 'ask', ['configure']],
     ['clear-data', 'ask', ['clear-data']],

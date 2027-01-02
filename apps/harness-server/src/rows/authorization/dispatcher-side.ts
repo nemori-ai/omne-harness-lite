@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionRef, TenantId as TenantText } from '@omne-harness/dispatch-contract'
-import { isCarriedOn } from '@omne-harness/authorization'
+import { isCarriedOn, type GrantRef } from '@omne-harness/authorization'
 import { dispatchingKey } from '@omne-harness/dispatch-cordis-contract/cordis'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
@@ -13,7 +13,11 @@ import {
 } from '@omne-harness/session-contract'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
-import { readingPermissionOperation, type DispatcherGrant } from './current-tool-permission.ts'
+import {
+  readingPermissionOperation,
+  type DispatcherGrant,
+  type ToolPermissionAction,
+} from './current-tool-permission.ts'
 
 type Child = Readonly<{
   principal: ActingForTenantPrincipal
@@ -37,9 +41,27 @@ const covers =
     carried.enforcementKey === enforcementKey &&
     (carried.target === undefined || carried.target === target)
 
+/** The grant by which a session that sent work out would do the same action itself now; null where it would not, or only by asking. */
+export async function grantAbove(
+  ports: Pick<DispatcherSidePorts, 'principal'>,
+  { carrier: _carrier, ...action }: ToolPermissionAction,
+  above: SessionId,
+  check: Parameters<DispatcherGrant>[2],
+): Promise<GrantRef | null> {
+  const principal = await ports.principal(action.tenant, above)
+  if (principal === null) return null
+  const theirs = await check({
+    ...action,
+    principal,
+    operation: readingPermissionOperation(null),
+    origin: { kind: 'session-reading', execution: null },
+  })
+  return theirs.kind === 'allow' && isCarriedOn(theirs.release.by) ? theirs.release.grant : null
+}
+
 /** The dispatcher is asked anew each time, as itself, and in turn asks whoever dispatched it. */
 export function createDispatcherGrant(ports: DispatcherSidePorts): DispatcherGrant {
-  return async ({ carrier: _carrier, ...action }, request, check) => {
+  return async (action, request, check) => {
     const work = sessionWorkOf(action.principal, action.tenant)
     if (work === undefined) return null
     const { principal, tenant } = action
@@ -47,15 +69,7 @@ export function createDispatcherGrant(ports: DispatcherSidePorts): DispatcherGra
     const side = await ports.carried(child)
     if (side === null || !side.permissions.some(covers(request))) return null
     if (!(await ports.stands(child, side.parent))) return null
-    const dispatcher = await ports.principal(tenant, side.parent)
-    if (dispatcher === null) return null
-    const theirs = await check({
-      ...action,
-      principal: dispatcher,
-      operation: readingPermissionOperation(null),
-      origin: { kind: 'session-reading', execution: null },
-    })
-    return theirs.kind === 'allow' && isCarriedOn(theirs.release.by) ? theirs.release.grant : null
+    return grantAbove(ports, action, side.parent, check)
   }
 }
 

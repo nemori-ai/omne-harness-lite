@@ -260,7 +260,6 @@ describe('an unknown definition produces no business write', () => {
         summary: 'Works on what the person asks for.',
         name: 'alpha',
       },
-      extensions: [],
     })
   })
 

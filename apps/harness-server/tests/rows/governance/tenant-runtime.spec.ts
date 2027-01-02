@@ -2459,12 +2459,12 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
 type HeldGadget = Awaited<ReturnType<typeof heldGadget>>
 
 describe('the ordinary settings of an asset that no release governs (#1390)', () => {
-  it('a version that declares its settings anew takes over what the tenant stored, and until then no setting of the tenant is read', async () => {
+  it('a version that declares its settings anew takes over what the tenant stored as the settings are next read: none of the tenant goes unread for it', async () => {
     const { face, item, publish, holding, set, settle } = await heldGadget()
     expect(await set('enabled', 'before', true)).toMatchObject({ kind: 'written' })
     await publish('gadget-publish-2', '{"v":2}')
     const all = { ...item('enabled'), scope: { kind: 'asset' as const }, after: null, limit: 100 }
-    expect(await face.list(all)).toEqual({ kind: 'unavailable' })
+    expect(await face.list(all)).toMatchObject({ kind: 'listed', completeness: 'complete' })
     const { assetRef, holdingRef, scopeRef } = await holding()
     const target = { kind: 'asset' as const, holdingRef, scopeRef }
     await settle(assetRef, target)
