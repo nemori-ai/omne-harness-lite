@@ -10,6 +10,7 @@ import {
 import type { AssetChanges } from '@omne-harness/assets-cordis-contract/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { defineRow } from '../../row.ts'
+import { refusalForPerson } from '../../entry/refusal-words.ts'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { keysOf, releasedHoldings } from '../../assets/released-assets.ts'
 import { tenantAssetSettingsKey } from '../governance/tenant-settings-service.ts'
@@ -54,6 +55,11 @@ const plugin = createAssetsAccessPlugin({
       .get(tenantAssetSettingsKey)
       ?.declaredHolding(tenant.value, row.capability)
     return declared === undefined || declared === 'unknown' ? undefined : declared.ref.holding
+  },
+  hindrance: ctx => async (tenant, holdingRef, category) => {
+    const published = { holdingRef, ...(category === undefined ? {} : { category }) }
+    const refusal = await ctx.get(tenantAssetSettingsKey, false)?.refusalOf(tenant, published)
+    return refusal && refusalForPerson(refusal)
   },
   questions: ctx => {
     const now = () => ctx.get(authorQuestionsKey, false)?.extensions

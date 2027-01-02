@@ -217,6 +217,7 @@ function judging(now: () => State | Promise<State>, carried: Carried, flaw?: Fla
   const permission = createCurrentToolPermission({
     declarations: () => declared,
     declarationState: async () => ({ kind: 'not-held' }),
+    isUnsettled: async () => false,
     inquiry: async input => inquiryOf(await now(), nameOf(input)),
     hasReviewer: () => false,
     letThrough: async () => null,

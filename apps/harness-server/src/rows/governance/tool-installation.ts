@@ -66,6 +66,7 @@ export type ToolInstallationResult =
         | 'adopt'
         | 'stopped'
       reason?: string
+      definite?: boolean
     }>
 
 export function toolInstallationGrants(
@@ -100,17 +101,29 @@ export function toolInstallationGrants(
 
 type Adopting = Pick<Options, 'principal' | 'scope' | 'epoch' | 'service'>
 
-async function catalog(input: Adopting) {
-  const result = await input.service.readCatalog(access(input.principal, input.principal.tenant), {
-    scope: input.scope,
-    mode: 'management',
-    targets: [],
-    cursor: null,
-    limit: 100,
-  })
-  return result.kind === 'page' && result.completeness === 'complete' && result.nextCursor === null
-    ? result
-    : undefined
+const CATALOG_PAGES = 16
+
+async function catalog(input: Adopting): Promise<GovernanceCatalogPage | undefined> {
+  const items: GovernanceCatalogPage['items'][number][] = []
+  let cursor: string | null = null
+  let first: string | undefined
+  for (let pages = 0; pages < CATALOG_PAGES; pages += 1) {
+    const page: Awaited<ReturnType<GovernanceService['readCatalog']>> =
+      await input.service.readCatalog(access(input.principal, input.principal.tenant), {
+        scope: input.scope,
+        mode: 'management',
+        targets: [],
+        cursor,
+        limit: 100,
+      })
+    if (page.kind !== 'page' || page.completeness !== 'complete') return undefined
+    const snapshot = canonicalDigest(page.snapshot)
+    if (snapshot !== (first ??= snapshot)) return undefined
+    items.push(...page.items)
+    if (page.nextCursor === null) return { ...page, items }
+    cursor = page.nextCursor
+  }
+  return undefined
 }
 
 function matchesContributions(
@@ -178,7 +191,10 @@ export async function adoptMembers(
     ...command,
     operationId: canonicalDigest({ epoch: input.epoch, command }),
   })
-  return result.kind === 'adopted' ? { kind: 'installed' } : { kind: 'unavailable', phase: 'adopt' }
+  if (result.kind === 'adopted') return { kind: 'installed' }
+  const definite =
+    result.kind === 'unavailable' ? result.owner === 'adoption-current' : result.kind !== 'unknown'
+  return { kind: 'unavailable', phase: 'adopt', reason: refusalOf(result), definite }
 }
 
 type Entry = TrustedRelease['manifest']['entries'][number]
@@ -217,9 +233,11 @@ function planSources(entries: readonly Entry[], organizationId: string): SourceP
 }
 
 type Contributed = Awaited<ReturnType<GovernanceService['contribute']>>
-type Refused = Exclude<Contributed, { kind: 'registered' }>
+type Refused =
+  | Exclude<Contributed, { kind: 'registered' }>
+  | Exclude<Awaited<ReturnType<GovernanceService['adopt']>>, { kind: 'adopted' }>
 
-function refusalOf(result: Refused, named: string | undefined): string {
+function refusalOf(result: Refused, named?: string): string {
   const closed = 'reason' in result ? result.reason : 'resource' in result ? result.resource : null
   return `${result.kind}${closed === null ? '' : `: ${String(closed)}`}${named === undefined ? '' : `, at ${named}`}`
 }

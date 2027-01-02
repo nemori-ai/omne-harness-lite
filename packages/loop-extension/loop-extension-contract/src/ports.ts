@@ -52,6 +52,8 @@ export const UNUSABLE_EXTENSION = Object.freeze({
     'the plugin that brings it may not see what is in a session: allow that on the page of the plugin',
   'program-closed':
     'it runs a program on your machine, and nobody opened that on the page of this agent yet',
+  'program-unsettled':
+    'it runs a program on your machine, and what was set for that belongs to an earlier version of this agent and is not carried over yet',
 } as const)
 export type UnusableExtension = keyof typeof UNUSABLE_EXTENSION
 

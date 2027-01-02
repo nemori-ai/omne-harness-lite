@@ -35,7 +35,7 @@ export function createLetThrough(ports: LetThroughPorts): LetThroughRead {
     const { principal, tenant } = action
     const item = letThroughItemOf(asked)
     const standing = await ports.switchOf(tenant, definition.name, item)
-    if (standing !== 'open') return standing === 'closed' ? null : 'unavailable'
+    if (standing !== 'open') return standing === 'unavailable' ? standing : null
     const from = await ports.madeFrom({ principal, tenant })
     if (from === undefined) return 'unavailable'
     if (from !== null && (await grantAbove(ports, action, from, check)) === null) return null

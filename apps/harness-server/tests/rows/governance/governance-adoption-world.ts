@@ -280,7 +280,10 @@ export async function governanceAdoptionWorld(
     },
     current: {
       adoption: createGovernanceAdoptionProjection(w.domain.transactionDomain),
-      catalog: governanceCatalogProjection(governedCapture(toolCategories(), null)),
+      catalog: governanceCatalogProjection(() => ({
+        assets: governedCapture(toolCategories(), null)(),
+        independent: {},
+      })),
     },
     recoveryPagesPerPass: 4,
     closeTimeoutMs: 3000,

@@ -202,17 +202,21 @@ export const mutationBindingSchema = z.strictObject({
   command: mutationSchema,
 })
 export const captureExcludedSchema = z.array(z.string().min(1).max(64)).max(16)
+/** What one view can name. */
+export const captureWithinSchema = z.array(SettingsReferenceSchema).max(128)
 export const workerCommandSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('mutate'), binding: mutationBindingSchema }),
   z.strictObject({
     kind: z.literal('capture'),
     binding: SettingsProjectionBindingSchema,
     excluded: captureExcludedSchema,
+    within: captureWithinSchema.exactOptional(),
   }),
   z.strictObject({
     kind: z.literal('capturePublication'),
     binding: SettingsProjectionBindingSchema,
     excluded: captureExcludedSchema,
+    within: captureWithinSchema.exactOptional(),
   }),
 ])
 export const failureSchema = z.strictObject({

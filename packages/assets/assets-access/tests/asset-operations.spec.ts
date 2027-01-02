@@ -163,6 +163,7 @@ function setup(categories?: CategoriesPort) {
     face: true,
     answer: undefined as unknown,
     throws: false,
+    hindrance: undefined as string | 'throw' | undefined,
   }
   const principals: TargetTenantPrincipals = {
     async actingFor(login, tenantText) {
@@ -195,6 +196,10 @@ function setup(categories?: CategoriesPort) {
       },
     }),
     principals,
+    async hindrance(_tenant, holding, category) {
+      if (state.hindrance === 'throw') throw new Error('the governance is down')
+      return state.hindrance && `${holding} of ${category ?? 'any'}: ${state.hindrance}`
+    },
   })
   async function call<N extends Name>(name: N, target = ALICE, sample = bodies(target)[name]) {
     const read = readJsonText(JSON.stringify(sample), limits)
@@ -338,6 +343,31 @@ describe('what each operation hands to the face', () => {
       { kind: 'remove', holding: 'held-1' },
     ])
   })
+})
+
+describe('what was published and cannot be used yet', () => {
+  it.each([
+    ['create-asset', 'note'],
+    ['commit-asset-upload', 'any'],
+  ] as const)(
+    '%s says so beside the version, with the category where it knows it, and a word that cannot be had takes nothing from the answer',
+    async (name, of) => {
+      const s = setup()
+      s.state.answer = { kind: 'published', version: 'v1', holdingRef: 'held-1', changed: true }
+      const body = { version: 'v1', holding: 'held-1', changed: true }
+      expect(await s.call(name)).toEqual({ outcome: 'succeeded', body })
+      s.state.hindrance = 'no place is left'
+      expect(await s.call(name)).toEqual({
+        outcome: 'succeeded',
+        body: { ...body, note: `held-1 of ${of}: no place is left` },
+      })
+      s.state.hindrance = 'throw'
+      expect(await s.call(name)).toEqual({ outcome: 'succeeded', body })
+      s.state.hindrance = 'no place is left'
+      s.state.answer = { kind: 'conflict' }
+      expect(await s.call(name)).toEqual({ outcome: 'conflict', body: {} })
+    },
+  )
 })
 
 const PUBLISH_TABLE = [

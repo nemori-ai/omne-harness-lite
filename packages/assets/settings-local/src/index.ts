@@ -21,6 +21,9 @@ export {
   SettingsProjectionBindingSchema,
   SettingsTargetProjectionSchema,
   SettingsOwnerProjectionSchema,
+  SettingsPageKeySchema,
+  MAX_SETTINGS_PAGE,
+  SETTINGS_PAGE_BYTES,
   type SettingsProjectionBinding,
   type SettingsTargetProjection,
   type SettingsOwnerProjection,
@@ -28,6 +31,7 @@ export {
 export { settingsStandaloneMaterials } from './standalone-materials.ts'
 export {
   createStandaloneSettingsOwner,
+  type StandaloneCaptureScope,
   standaloneSettingsProjectionCommand,
   standaloneSettingsPublicationCommand,
   type StandaloneMutation,

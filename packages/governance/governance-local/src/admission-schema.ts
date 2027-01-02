@@ -37,7 +37,7 @@ export const admissionGrantsSchema = z
           .array(
             z.strictObject({
               ownerId: GovernanceIdSchema,
-              enforcementBindings: z.array(EnforcementBindingSchema).max(128),
+              enforcementBindings: z.array(EnforcementBindingSchema).max(128 * 128),
             }),
           )
           .max(128),

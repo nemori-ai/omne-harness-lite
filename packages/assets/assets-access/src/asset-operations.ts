@@ -72,6 +72,10 @@ export type AssetOperationsInput = Readonly<{
         row: AssetRow,
       ) => Promise<Readonly<{ providerId: string; definitionId: string }> | undefined>)
     | undefined
+  /** What keeps a holding that was just published from being used now, in words for a person; undefined when nothing does. */
+  hindrance?:
+    | ((tenant: TenantId, holding: string, category?: string) => Promise<string | undefined>)
+    | undefined
 }>
 
 const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
@@ -571,6 +575,18 @@ async function withSettingsHolding(
   return value
 }
 
+const notedBy =
+  ({ hindrance }: AssetOperationsInput) =>
+  async <T extends Answer<'commit-asset-upload'>>(
+    tenant: TenantId,
+    answer: T,
+    category?: string,
+  ): Promise<T> => {
+    if (answer.outcome !== 'succeeded' || hindrance === undefined) return answer
+    const note = await hindrance(tenant, answer.body.holding, category).catch(() => undefined)
+    return note === undefined ? answer : { ...answer, body: { ...answer.body, note } }
+  }
+
 type Seat = Readonly<{
   acting(
     login: LoginIdentity,
@@ -710,10 +726,10 @@ function readOperations(
   }
 }
 
-function writeOperations({
-  acting,
-  withCapability,
-}: Seat): Omit<AssetHandlers, ReadName | 'ask-extensions' | 'read-package'> {
+function writeOperations(
+  { acting, withCapability }: Seat,
+  noted: ReturnType<typeof notedBy>,
+): Omit<AssetHandlers, ReadName | 'ask-extensions' | 'read-package'> {
   return {
     async 'create-asset'(call, body) {
       const a = await acting(call.principal, body.tenant)
@@ -728,7 +744,9 @@ function writeOperations({
             expect: body.expect,
           }),
         )
-        return 'outcome' in outcome ? outcome : published(outcome)
+        return 'outcome' in outcome
+          ? outcome
+          : noted(body.tenant, published(outcome), body.category)
       })
     },
     async 'begin-asset-upload'(call, body) {
@@ -763,7 +781,7 @@ function writeOperations({
       const outcome = await write(() =>
         a.face.createFromUpload({ ...a, operationId: upload, takenFrom }),
       )
-      return 'outcome' in outcome ? outcome : committed(outcome)
+      return 'outcome' in outcome ? outcome : noted(body.tenant, committed(outcome))
     },
     async 'discard-asset-upload'(call, body) {
       const a = await acting(call.principal, body.tenant)
@@ -796,7 +814,7 @@ export function createAssetOperations(input: AssetOperationsInput): AssetHandler
   const seat = seatOf(input)
   return {
     ...readOperations(input, seat),
-    ...writeOperations(seat),
+    ...writeOperations(seat, notedBy(input)),
     ...authorOperations(input.principals, input.questions),
   }
 }

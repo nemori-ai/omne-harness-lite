@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import canonicalize from 'canonicalize'
-import type { SettingsTarget } from '@omne-harness/settings'
+import type { SettingsPageKey, SettingsPageRequest, SettingsTarget } from '@omne-harness/settings'
+import { digest } from '../src/encoding.ts'
 import { openCatalogWorld } from './catalog-world.ts'
 import { definition, sibling } from './world.ts'
 const opened: Awaited<ReturnType<typeof openCatalogWorld>>[] = []
@@ -203,6 +204,127 @@ it('hands out each target by itself: one whose values are of another definition 
     reason: 'definition_changed',
   })
 })
+type Catalog = Awaited<ReturnType<typeof openCatalogWorld>>
+async function provisioned(w: Catalog, brought: readonly (readonly [string, string?])[]) {
+  for (let at = 0; at < brought.length; at += 64) {
+    const items = brought.slice(at, at + 64).map(([name, holdingRef]) => ({
+      record: {
+        ...w.record,
+        target: {
+          ...sibling(w.change.target, name),
+          ...(holdingRef === undefined ? {} : { holdingRef }),
+        },
+      },
+    }))
+    const made = await w.owner.provisionMany({ operationId: `many-${String(at)}`, items })
+    expect(made).toMatchObject({ kind: 'committed' })
+  }
+}
+async function pagesOf(w: Catalog, limit: number, between: () => Promise<void> = async () => {}) {
+  const pages: string[][] = []
+  const extents = new Set<string>()
+  let after: SettingsPageKey | null = null
+  do {
+    const page: SettingsPageRequest = { kind: 'independent', after, limit }
+    const basis: Awaited<ReturnType<typeof w.catalog.read>> = await w.catalog.read(w.principal, {
+      ...w.view,
+      page,
+    })
+    if ('kind' in basis) throw new Error(JSON.stringify(basis))
+    pages.push(basis.views.map(({ target }) => JSON.stringify(target)))
+    extents.add(basis.page!.extent)
+    after = basis.page!.next
+    if (pages.length === 1) await between()
+  } while (after !== null)
+  return { pages, extents }
+}
+it('reads more independent targets than one capture takes page by page, each once; two holdings bringing one of the same name each have theirs', async () => {
+  const w = await open()
+  const brought = Array.from({ length: 140 }, (_, at): readonly [string, string?] =>
+    at < 20 ? ['a-shop', `held-${String(at)}`] : [`domain-${String(at)}`],
+  )
+  await provisioned(w, brought)
+  expect(await w.catalog.read(w.principal, w.view)).toMatchObject({ kind: 'rejected' })
+  const { pages, extents } = await pagesOf(w, 15)
+  expect(pages.every(page => page.length <= 15)).toBe(true)
+  expect(pages.flat()).toHaveLength(141)
+  expect(new Set(pages.flat()).size).toBe(141)
+  expect(extents.size).toBe(1)
+}, 60_000)
+it('a target that goes between two pages moves no other off its page, and the extent tells', async () => {
+  const w = await open()
+  await provisioned(
+    w,
+    Array.from({ length: 30 }, (_, at) => [`domain-${String(at)}`] as const),
+  )
+  const { pages, extents } = await pagesOf(w, 10, async () => {
+    const target = sibling(w.change.target, 'domain-0')
+    const gone = { kind: 'retire', operationId: 'gone', expectedRevision: 1, target } as const
+    expect(await w.owner.mutate(gone)).toMatchObject({ kind: 'committed' })
+  })
+  expect(pages.flat()).toHaveLength(31)
+  expect(extents.size).toBe(2)
+}, 60_000)
+it('a page ends at fewer targets where what was set of them takes too much, and the next one goes on from there', async () => {
+  const w = await open()
+  const [item] = definition.items
+  const worded = {
+    ...definition,
+    version: '2',
+    items: [{ ...item!, valueSchema: { type: 'string' }, default: { kind: 'value', value: '' } }],
+  } as typeof definition
+  const names = Array.from({ length: 7 }, (_, at) => `wordy-${String(at)}`)
+  for (const name of names) {
+    const target = sibling(w.change.target, name)
+    const made = await w.owner.mutate({
+      kind: 'provision',
+      operationId: `make-${name}`,
+      expectedRevision: null,
+      record: { ...w.record, target, definition: worded },
+    })
+    expect(made, JSON.stringify(made)).toMatchObject({ kind: 'committed' })
+    const set = await w.write(w.principal, {
+      ...w.change,
+      target,
+      requestId: `set-${name}`,
+      operationId: `set-${name}`,
+      definitionRef: { ...w.change.definitionRef, version: '2', digest: digest(worded) },
+      action: { kind: 'set', value: 'w'.repeat(120_000) },
+    })
+    expect(set, JSON.stringify(set)).toMatchObject({ kind: 'committed' })
+  }
+  const { pages } = await pagesOf(w, 100)
+  const read = pages
+    .flat()
+    .map(target => (JSON.parse(target) as { definitionId: string }).definitionId)
+  expect(read.toSorted()).toEqual([definition.definitionId, ...names].toSorted())
+  expect(pages.length).toBeGreaterThan(1)
+}, 60_000)
+it('a page may begin with the independent target at its key, or after it', async () => {
+  const w = await open()
+  await provisioned(w, [['domain-1'], ['domain-2'], ['domain-3']])
+  const { providerId } = sibling(w.change.target, 'domain-1') as { providerId: string }
+  const namesFrom = async (from: object) => {
+    const page = {
+      kind: 'independent' as const,
+      after: [providerId, 'domain-1'] as const,
+      limit: 2,
+    }
+    const basis = await w.catalog.read(w.principal, { ...w.view, page: { ...page, ...from } })
+    if ('kind' in basis) throw new Error(JSON.stringify(basis))
+    return basis.views.map(({ target }) => target.kind === 'independent' && target.definitionId)
+  }
+  expect(await namesFrom({ inclusive: true })).toEqual(['domain-1', 'domain-2'])
+  expect(await namesFrom({})).toEqual(['domain-2', 'domain-3'])
+}, 60_000)
+it('refuses a page beside named targets or of a runtime view', async () => {
+  const w = await open()
+  const page = { kind: 'independent', after: null, limit: 10 } as const
+  for (const wrong of [{ targets: [w.change.target] }, { mode: 'runtime' as const }])
+    expect(await w.catalog.read(w.principal, { ...w.view, ...wrong, page })).toMatchObject({
+      kind: 'rejected',
+    })
+}, 60_000)
 it('binds pages to the complete captured basis and a finite lifetime', async () => {
   const w = await open()
   expect(

@@ -50,7 +50,8 @@ function useShutAfter(
   const done =
     snapshot.kind === 'read' &&
     snapshot.creating.kind === 'done' &&
-    snapshot.creating.steps !== true
+    snapshot.creating.steps !== true &&
+    snapshot.creating.notice === undefined
       ? snapshot.creating
       : null
   useEffect(() => {

@@ -78,6 +78,25 @@ it('requires an issued subject even when a copy has the allowed stable reference
   })
 })
 
+it('a registrar of many declarations is granted what all of them bind, more than one declaration may', async () => {
+  const w = setup()
+  const [binding] = w.grant.action === 'contribute' ? w.grant.owners[0]!.enforcementBindings : []
+  const more = Array.from({ length: 300 }, (_, at) => ({
+    ...binding!,
+    enforcementKey: `key-${String(at)}`,
+  }))
+  if (w.grant.action === 'contribute')
+    w.options.grants = [
+      {
+        ...w.grant,
+        owners: [{ ...w.grant.owners[0]!, enforcementBindings: [...more, binding!] }],
+      },
+    ]
+  expect(await new GovernanceAdmission(w.options).check(w.access, w.request)).toMatchObject({
+    kind: 'admitted',
+  })
+})
+
 it.each([
   'capabilityId',
   'enforcementKey',

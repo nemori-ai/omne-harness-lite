@@ -15,6 +15,7 @@ import type {
 export type AssetsAccessPluginInput = Readonly<{
   principals: (ctx: Context) => TargetTenantPrincipals
   settingsHolding?: (ctx: Context) => AssetOperationsInput['settingsHolding']
+  hindrance?: (ctx: Context) => AssetOperationsInput['hindrance']
   questions?: (ctx: Context) => AuthorQuestions
   settings: (ctx: Context) => TenantSettingsPort | undefined
   categories: (ctx: Context) => CategoriesPort | undefined
@@ -41,6 +42,7 @@ export function createAssetsAccessPlugin(input: AssetsAccessPluginInput): Plugin
               changes: () => input.changes(ctx),
               principals: input.principals(ctx),
               ...(input.questions !== undefined && { questions: input.questions(ctx) }),
+              ...(input.hindrance !== undefined && { hindrance: input.hindrance(ctx) }),
               ...(input.settingsHolding === undefined
                 ? {}
                 : { settingsHolding: input.settingsHolding(ctx) }),

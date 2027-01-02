@@ -99,6 +99,7 @@ export const everyModelSwitchedOnRow = defineRow({
         readonly declared = async () => 'unknown' as const
         readonly valuesOf = async () => ({})
         readonly declaredHolding = async () => 'unknown' as const
+        readonly refusalOf = async () => undefined
       }
       new EveryModelSwitchedOn(ctx)
     },

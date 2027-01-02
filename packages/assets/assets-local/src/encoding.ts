@@ -30,15 +30,19 @@ export function scopeRef(domain: DomainRef): string | null {
 // nesting. A body kept as a tree takes three levels per level of its JSON, so a smaller bound refuses bodies a category allows.
 const MAX_NESTING = 256
 
-export function withinBudget(value: unknown): boolean {
+const BUDGET = { nodes: 50_000, bytes: 1024 * 1024 }
+/** What one view may hand on: the most targets it can name, each with what it declares. */
+export const VIEW_BUDGET = { nodes: 200_000, bytes: 2 * 1024 * 1024 }
+
+export function withinBudget(value: unknown, budget = BUDGET): boolean {
   const active = new Set<object>()
   let nodes = 0,
     bytes = 0
   function visit(item: unknown, depth: number): boolean {
-    if (++nodes > 50000 || depth > MAX_NESTING) return false
+    if (++nodes > budget.nodes || depth > MAX_NESTING) return false
     if (typeof item === 'string') {
       bytes += Buffer.byteLength(item)
-      return bytes <= 1024 * 1024
+      return bytes <= budget.bytes
     }
     if (item === null || typeof item === 'boolean') return true
     if (typeof item === 'number') return Number.isFinite(item)
@@ -50,5 +54,5 @@ export function withinBudget(value: unknown): boolean {
     active.delete(item)
     return valid
   }
-  return visit(value, 0) && Buffer.byteLength(canonical(value)) <= 1024 * 1024
+  return visit(value, 0) && Buffer.byteLength(canonical(value)) <= budget.bytes
 }

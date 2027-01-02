@@ -65,3 +65,17 @@ it('a capture that failed stays failed for the reading: no part of the request g
   expect(await reading.read(A, WHOLE)).toEqual({ kind: 'rejected', reason: 'unavailable' })
   expect(w.captured).toEqual(['a 0'])
 })
+
+it('each page of the tenant is captured once, and one page is never the answer for another', async () => {
+  const w = world(basis)
+  const reading = w.open()
+  const page = (name: string) => ({
+    ...WHOLE,
+    page: { kind: 'asset' as const, after: ['tool', name] as const, limit: 100 },
+  })
+  const first = await reading.read(A, page('Files'))
+  expect(await reading.read(A, page('Files'))).toBe(first)
+  expect(await reading.read(A, page('Shell'))).not.toBe(first)
+  expect(await reading.read(A, WHOLE)).not.toBe(first)
+  expect(w.captured).toHaveLength(3)
+})

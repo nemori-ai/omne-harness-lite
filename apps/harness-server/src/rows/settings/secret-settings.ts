@@ -5,6 +5,7 @@ import {
   type SecretPresence,
   type SecretScope,
   type SettingsAssetQuery,
+  type SettingsRange,
   type SettingsSecretItems,
 } from '@omne-harness/settings'
 import { parseInstant } from '@omne-harness/utc-instant'
@@ -25,6 +26,7 @@ export type SecretSettingsInput = Readonly<{
     tenant: SecretItemInput['tenant'],
     asset: SettingsAssetQuery | undefined,
     reading?: CatalogReading,
+    range?: SettingsRange,
   ): Promise<SettingsSecretItems | 'unavailable'>
   qualify(
     input: Readonly<{
@@ -101,6 +103,7 @@ export function createSecretSettings(input: SecretSettingsInput): SecretSettings
     action: SettingsAction,
     asset: SettingsAssetQuery | undefined,
     reading?: CatalogReading,
+    range?: SettingsRange,
   ): Promise<Admitted> => {
     const verdict = await input.qualify({
       principal: access.principal,
@@ -108,7 +111,7 @@ export function createSecretSettings(input: SecretSettingsInput): SecretSettings
       action,
     })
     if (verdict.kind !== 'allowed') return verdict
-    const items = await input.items(access.tenant, asset, reading)
+    const items = await input.items(access.tenant, asset, reading, range)
     if (items === 'unavailable') return { kind: 'unavailable' }
     return { kind: 'scope', scope: { layer: 'tenant', tenant: access.tenant }, items }
   }
@@ -133,8 +136,8 @@ export function createSecretSettings(input: SecretSettingsInput): SecretSettings
   }
 
   const face: SecretSettings = {
-    async list({ principal, tenant, asset, reading }) {
-      const admitted = await admit({ principal, tenant }, 'list', asset, reading)
+    async list({ principal, tenant, asset, reading, range }) {
+      const admitted = await admit({ principal, tenant }, 'list', asset, reading, range)
       if (admitted.kind !== 'scope') return admitted
       const views = viewsIn(admitted.items, admitted.scope, asset)
       if (views === 'conflict') return { kind: 'unavailable' }
