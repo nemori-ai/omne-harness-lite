@@ -75,14 +75,15 @@ async function world(skills: number) {
     { assets: () => [], directoryOf: () => undefined },
     () => ({ at: names, names }),
   )
-  return { set, judged }
+  const turn = { key: 'run_1', selected: { kind: 'workspace', workspace, instance } } as const
+  return { set, judged, turn }
 }
 
 it('judges each Skill it tells of once, and none beyond, nor any of what the tenant holds', async () => {
-  const { set, judged } = await world(7)
-  const read = await set.brought(ALICE, { key: 'run_1' }, 3)
+  const { set, judged, turn } = await world(7)
+  const read = await set.brought(ALICE, turn, 3)
   if (!('ok' in read)) throw new Error(read.failure)
-  expect(read.ok.entries.map(({ name, description }) => [String(name), description])).toEqual([
+  expect(read.ok.things.map(each => [each.name, each.for])).toEqual([
     ['way-000', 'Way 0.'],
     ['way-001', 'Way 1.'],
     ['way-002', 'Way 2.'],

@@ -30,7 +30,7 @@ function setOf(label: string, warmed: string[] = []): TenantSkills {
       read: async () => ({ failure: { kind: 'resource-missing' } }),
       list: async () => ({ failure: { kind: 'source-unavailable' } }),
     },
-    brought: async () => ({ ok: { entries: [], beyond: 0 } }),
+    brought: async () => ({ ok: { things: [], beyond: 0 } }),
     sessionCatalog: {
       summaries: async () => ({ ok: [{ kind: 'adopted', name: label } as never] }),
       search: async () => ({ ok: [] }),

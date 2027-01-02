@@ -13,7 +13,7 @@ import {
 } from '@omne-harness/slash-command-cordis-contract/cordis'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { defineRow } from '../../row.ts'
-import { turnScopeOf } from '../tool-bindings/skills.ts'
+import { turnScopeOf } from '../tenant-assets/turn.ts'
 
 const skillCommandSourcePlugin: Plugin.Object = {
   name: 'skill-command-source',

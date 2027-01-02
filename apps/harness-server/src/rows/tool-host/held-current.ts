@@ -14,7 +14,7 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import { toolBindingsKey, toolGenerationsKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { askerLayersOf, type LayerAsker } from '../tenant-assets/asker-layers.ts'
-import { inWorkspace } from '../tenant-assets/layers.ts'
+import { inWorkspace, type AssetLayers } from '../tenant-assets/layers.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { turnOfAccess, type Turn } from '../tenant-assets/turn.ts'
 import {
@@ -36,7 +36,8 @@ export type CurrentHeldTool =
 /** A load that failed for now, as against one that the held version itself makes fail. */
 const PASSING = ['unavailable', 'draining', 'missing']
 
-const layersOf = (ctx: Context, asker: LayerAsker) => askerLayersOf(ctx, TOOL_CATEGORY)(asker)
+export const toolLayersOf = (ctx: Context, asker: LayerAsker) =>
+  askerLayersOf(ctx, TOOL_CATEGORY)(asker)
 
 function toldToolNames(ctx: Context, tenant: TenantId): readonly string[] | undefined {
   const encoded = tenantCodec.encode(tenant)
@@ -61,7 +62,7 @@ async function listedToolNames(
   tenant: TenantId,
   turn: Turn | null,
 ): Promise<readonly string[] | undefined> {
-  const layers = await layersOf(ctx, turn === null ? { tenant } : { tenant, turn })
+  const layers = await toolLayersOf(ctx, turn === null ? { tenant } : { tenant, turn })
   if (layers === undefined) return undefined
   const names = new Set<string>()
   let after: string | null = null
@@ -85,16 +86,14 @@ export async function heldReadable(ctx: Context, access: Access<unknown>): Promi
 }
 
 /** What stands under a name in a turn: the layers are evaluated as that turn reads them, and a workspace winner is kept in mind. */
-async function standingIn(
+export async function toolStandingIn(
   ctx: Context,
   tenant: TenantId,
   name: string,
-  turn: Turn,
+  layers: AssetLayers,
 ): Promise<HeldToolStanding> {
   const capability = capabilityId(TOOL_CATEGORY, name)
   if (!capability.ok) return { kind: 'none' }
-  const layers = await layersOf(ctx, { tenant, turn })
-  if (layers === undefined) return { kind: 'unavailable' }
   const answer = evaluate({
     layers: await collectCandidates(layers.sources, capability.id),
     eligible: () => 'yes',
@@ -107,6 +106,16 @@ async function standingIn(
   if (body === undefined) return { kind: 'unavailable' }
   rememberWorkspaceTool(ctx, tenant, candidate, body)
   return { kind: 'held', candidate }
+}
+
+async function standingOfTurn(
+  ctx: Context,
+  tenant: TenantId,
+  name: string,
+  turn: Turn,
+): Promise<HeldToolStanding> {
+  const layers = await toolLayersOf(ctx, { tenant, turn })
+  return layers === undefined ? { kind: 'unavailable' } : toolStandingIn(ctx, tenant, name, layers)
 }
 
 /** The versions of the same tool, from the same place, that are loaded and are not the one in force now. */
@@ -142,7 +151,7 @@ export async function currentHeldTool(
       ? ({ kind: 'unavailable' } as const)
       : at === null
         ? heldToolStanding(heldReadingOf(ctx), access.tenant, name)
-        : await standingIn(ctx, access.tenant, name, at)
+        : await standingOfTurn(ctx, access.tenant, name, at)
   if (standing.kind === 'unavailable')
     return { kind: 'unavailable', diagnostic: `what the tenant holds as ${name} cannot be read` }
   const generations = ctx.get(toolGenerationsKey)

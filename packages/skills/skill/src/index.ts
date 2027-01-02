@@ -17,10 +17,4 @@ export {
   type SkillPortraitPorts,
   type SkillTexts,
 } from './portrait.ts'
-export {
-  BROUGHT_TOLD,
-  broughtSkillsTold,
-  type BroughtBounds,
-  type BroughtSkillsTold,
-} from './brought.ts'
 export { residentSkillLine, residentSkillsText } from './resident.ts'
