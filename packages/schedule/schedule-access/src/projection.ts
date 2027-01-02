@@ -175,6 +175,7 @@ const INVALID = new Set([
   'no_future_slot',
   'unknown_feature',
   'invalid_parameters',
+  'stale_cursor',
 ])
 const UNSUPPORTED = new Set([
   'missing_environment',
@@ -188,7 +189,6 @@ const UNSUPPORTED = new Set([
 const CONFLICT = new Set([
   'revision_conflict',
   'stale_basis',
-  'stale_cursor',
   'operation_key_conflict',
   'preparation_conflict',
   'already_subscribed',
