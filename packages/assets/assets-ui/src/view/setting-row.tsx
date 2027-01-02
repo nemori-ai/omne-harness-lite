@@ -59,6 +59,7 @@ import {
   shownSwitch,
   sourceLine,
   undeclared,
+  unsettledIn,
   waiting,
 } from '../model/setting-display.ts'
 import { controlOf, valueKindOf, type ValueControl } from '../model/value-control.ts'
@@ -123,7 +124,8 @@ function useDraft<T>(revision: string): readonly [T | undefined, (value: T) => v
 }
 
 export function RowView({ row, driver }: Props): JSX.Element | null {
-  return undeclared(row.view) ? null : <ShownRow row={row} driver={driver} />
+  const isSilent = undeclared(row.view) && unsettledIn(row.view) === undefined
+  return isSilent ? null : <ShownRow row={row} driver={driver} />
 }
 
 function ShownRow({ row, driver }: Props): JSX.Element {
@@ -205,19 +207,21 @@ function ShownRow({ row, driver }: Props): JSX.Element {
   )
 }
 
-/** What a person knows before turning an experiment on; of one that was given up, why and what holds now. */
-function Trial({ view }: { readonly view: SettingView }): JSX.Element | null {
-  if (view.kind !== 'ordinary') return null
+/** What a person knows before turning an experiment on; of one that was given up, or is not in force, why and what holds now. */
+function toldOf(view: SettingView): readonly string[] {
+  const unsettled = unsettledIn(view)
+  if (unsettled !== undefined) return [unsettled.reason, unsettled.now]
+  if (view.kind !== 'ordinary') return []
   const { experiment, retired } = view
-  const said =
-    retired !== undefined
-      ? [`这一项已经撤掉：${retired.reason}`, `现在：${retired.now}`]
-      : experiment !== undefined
-        ? [`可能的后果：${experiment.consequence}`, `何时生效：${experiment.impact}`]
-        : []
+  if (retired !== undefined) return [`这一项已经撤掉：${retired.reason}`, `现在：${retired.now}`]
+  if (experiment === undefined) return []
+  return [`可能的后果：${experiment.consequence}`, `何时生效：${experiment.impact}`]
+}
+
+function Trial({ view }: { readonly view: SettingView }): JSX.Element {
   return (
     <>
-      {said.map(text => (
+      {toldOf(view).map(text => (
         <p key={text} className="assets-setting-choice-text">
           {text}
         </p>
@@ -307,8 +311,9 @@ function ClearMenu({
   const more = useRef<HTMLButtonElement>(null)
   const arming = useRef(false)
   const view = row.view
-  const retired = view.kind === 'ordinary' && view.retired !== undefined
-  if ((view.editable.kind !== 'yes' && !retired) || !hasOwn(view)) return null
+  const isOut =
+    (view.kind === 'ordinary' && view.retired !== undefined) || unsettledIn(view) !== undefined
+  if ((view.editable.kind !== 'yes' && !isOut) || !hasOwn(view)) return null
   const busy = busyOf(row)
   return (
     <InlineConfirm
@@ -563,6 +568,7 @@ function SecretInput({ row, driver }: Props): JSX.Element | null {
 function Locked({ view }: { readonly view: SettingView }): JSX.Element | null {
   if (view.editable.kind === 'yes') return null
   if (view.kind === 'ordinary' && view.retired !== undefined) return null
+  if (unsettledIn(view) !== undefined) return null
   return (
     <div className="assets-setting-locked">
       <p className="assets-setting-locked-value">{shownValue(view)}</p>

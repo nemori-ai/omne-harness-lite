@@ -65,7 +65,7 @@ const unavailable: SettingsFailure = Object.freeze({ kind: 'rejected', reason: '
 function requestIsSelectable(request: SettingsViewRequest): boolean {
   return request.mode === 'management' || request.selectionRef !== null
 }
-function targetKey(view: SettingsTargetView): string {
+function targetKey(view: Pick<SettingsTargetView, 'target' | 'definitionRef'>): string {
   return JSON.stringify([
     ...targetSortKey(view.target),
     view.definitionRef.providerId,
@@ -79,6 +79,7 @@ function entriesOf(basis: SettingsBasis): readonly SettingsCatalogEntry[] | Sett
     const key = targetKey(view)
     if (keys.has(key)) return unavailable
     keys.add(key)
+    if (view.state === undefined) return { kind: 'rejected', reason: view.unsettled.reason }
     const result = evaluateSettings({ definition: view.definition, sources: view.state.sources })
     if (result.kind !== 'complete')
       return {
@@ -199,6 +200,8 @@ export function createSettingsQueries<Context>(port: SettingsReadPort<Context>) 
       const command = parsed.data.command
       const view = basis.views.find(view => sameTarget(view.target, command.target))
       if (!view) return { kind: 'rejected' as const, reason: 'forbidden' as const }
+      if (view.state === undefined)
+        return { kind: 'rejected' as const, reason: view.unsettled.reason }
       return decideSettingsChange({
         command,
         definition: view.definition,

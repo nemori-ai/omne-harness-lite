@@ -150,6 +150,16 @@ describe('one on which the user let something through unasked', () => {
     expect('ok' in (await published([item], 'data'))).toBe(true)
   })
 
+  it.each(['source', 'code', 'data', undefined])(
+    'is not published as %s while what was set of it is not carried over: whether the user let something through is not known',
+    async brings => {
+      const waits = { kind: 'unsettled', item: 'let.1', title: '不用问', revision: '1' } as const
+      const answer = await published([waits], brings)
+      expect(answer).toMatchObject({ failure: { kind: 'fault', effect: 'none' } })
+      expect('ok' in (await published([waits], 'leave'))).toBe(true)
+    },
+  )
+
   it('is not published while what the user let through cannot be read', async () => {
     const answer = await published([], 'data', { read: 'unavailable' })
     expect(answer).toMatchObject({ failure: { kind: 'fault', effect: 'none' } })

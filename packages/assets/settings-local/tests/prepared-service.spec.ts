@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, expect, it } from 'vitest'
+import type { StandingReservation } from '@omne-harness/identity'
 import {
   definition,
   definitionRef,
@@ -537,6 +538,32 @@ it('rejects new calls during close and drains an accepted preparation', async ()
       operationId: w.command.operationId,
     }),
   ).toEqual({ kind: 'rejected', reason: 'closing' })
+})
+
+it('seals while it closes what a call it took has reserved, and nothing once that ended', async () => {
+  const held = Promise.withResolvers<StandingReservation>(),
+    release = Promise.withResolvers<void>()
+  const w = await open(options => ({
+    ...options,
+    standing: {
+      ...options.standing,
+      async reserve(context, request) {
+        const answer = await options.standing.reserve(context, request)
+        if (answer.kind === 'held') held.resolve(answer.reservation)
+        await release.promise
+        return answer
+      },
+    },
+  }))
+  const accepted = w.service.prepareChange(w.context, w.command)
+  const reservation = await held.promise
+  const closing = w.control.close()
+  const closingAnswer = { kind: 'unavailable', diagnostic: 'settings-attempt-destination-closing' }
+  expect(await w.control.destination.seal(reservation)).not.toEqual(closingAnswer)
+  release.resolve()
+  await accepted
+  await closing
+  expect(await w.control.destination.seal(reservation)).toEqual(closingAnswer)
 })
 
 it('concurrent preparation calls share one persisted attempt', async () => {

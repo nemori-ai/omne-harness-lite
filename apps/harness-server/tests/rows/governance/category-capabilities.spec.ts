@@ -132,8 +132,6 @@ function world(
     [...declared].map(entry => `${entry.asset.category}.${entry.asset.name}`).sort()
   const declaredAtContribute: string[][] = []
   const sources = new Map<string, unknown>()
-  const settled: string[] = []
-  let settling: 'done' | 'throws' = 'done'
   let sourcesReadable = true
   let adoptionTurns = 0
   let onRead = () => {}
@@ -297,13 +295,6 @@ function world(
       declared.add(declaration)
       return () => declared.delete(declaration)
     },
-    async settle(settings) {
-      const named = [...declared].some(
-        entry => `${entry.asset.category}:${entry.asset.name}` === settings.name,
-      )
-      settled.push(`${settings.name}@${settings.assetRef}${named ? '' : ' before its declaration'}`)
-      if (settling === 'throws') throw new Error('fixture: settle')
-    },
     warn: message => calls.push(`warn:${message}`),
     ...over,
   }
@@ -328,10 +319,6 @@ function world(
     activeLeases: () => leases.filter(lease => lease.state === 'active').length,
     selectedCount: () => selected.length,
     overlapped: () => overlapped,
-    settled: () => settled.splice(0),
-    settlingThrows() {
-      settling = 'throws'
-    },
     sourcesUnreadable() {
       sourcesReadable = false
     },
@@ -530,77 +517,6 @@ describe('from an adopted declaration', () => {
     await w.changed()
     expect(w.declaredAtContribute()).toEqual([['probe.alpha']])
     expect(w.declaredNames()).toEqual(['probe.alpha'])
-  })
-})
-
-describe('the stored values of a held capability are brought onto its current definition', () => {
-  it('once it is adopted and declared, each newly registered capability is settled once', async () => {
-    const w = world()
-    w.hold([held('alpha'), held('beta')])
-    await w.opened()
-    expect(w.settled()).toEqual(['probe:alpha@asset-alpha', 'probe:beta@asset-beta'])
-    await w.changed()
-    expect(w.settled()).toEqual([])
-  })
-
-  it('another version of a holding is settled again, the one that stayed is not', async () => {
-    const w = world()
-    w.hold([held('alpha'), held('beta')])
-    await w.opened()
-    w.settled()
-    w.hold([held('alpha', { version: '2' }), held('beta')])
-    await w.changed()
-    expect(w.settled()).toEqual(['probe:alpha@asset-alpha'])
-  })
-
-  it('one whose adoption did not happen waits for the adoption', async () => {
-    const w = world()
-    await w.opened()
-    w.hold([held('alpha')])
-    w.answers.adopt.push('unavailable')
-    await w.changed()
-    expect(w.settled()).toEqual([])
-    await w.changed()
-    expect(w.settled()).toEqual(['probe:alpha@asset-alpha'])
-  })
-
-  it('one that goes before its adoption is never settled', async () => {
-    const w = world()
-    await w.opened()
-    w.hold([held('alpha')])
-    w.answers.adopt.push('unavailable')
-    await w.changed()
-    w.hold([])
-    await w.changed()
-    w.hold([held('beta')])
-    await w.changed()
-    expect(w.settled()).toEqual(['probe:beta@asset-beta'])
-  })
-
-  it('one whose holding went while its withdrawal is not known is not settled, though its lease still stands', async () => {
-    const w = world()
-    await w.opened()
-    w.hold([held('alpha')])
-    w.answers.adopt.push('unavailable')
-    await w.changed()
-    w.hold([held('beta')])
-    w.answers.withdraw.push('unknown')
-    await w.changed()
-    expect(w.activeLeases()).toBe(2)
-    expect(w.settled()).toEqual(['probe:beta@asset-beta'])
-  })
-
-  it('a settling that throws is a warning: the adoption stands and the others are settled', async () => {
-    const w = world()
-    w.settlingThrows()
-    w.hold([held('alpha'), held('beta')])
-    expect(await w.opened()).toEqual({ kind: 'installed' })
-    expect(w.settled()).toEqual(['probe:alpha@asset-alpha', 'probe:beta@asset-beta'])
-    expect(w.take().filter(call => call.startsWith('warn'))).toEqual([
-      'warn:the stored settings of probe:alpha could not be brought onto its current definition',
-      'warn:the stored settings of probe:beta could not be brought onto its current definition',
-    ])
-    expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
   })
 })
 
@@ -997,11 +913,10 @@ describe('in a process that does not hold the tenant unit', () => {
     w.hold([held('alpha'), held('beta', { enabled: false }), held('gamma', { template: OTHER })])
     await w.capabilities.follow()
     expect(w.declaredNames()).toEqual(['probe.alpha'])
-    // Registering, adopting and settling are the holder's: this process asks the service for nothing.
+    // Registering and adopting are the holder's: this process asks the service for nothing.
     expect(w.take()).toEqual([])
     expect(w.activeLeases()).toBe(0)
     expect(w.selectedCount()).toBe(0)
-    expect(w.settled()).toEqual([])
   })
 
   it('follows a change: a holding that appears is declared, one that goes is taken back', async () => {

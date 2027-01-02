@@ -14,7 +14,7 @@ export async function independentValuesOf(
   const basis = await settings.read(text.value, binding.request)
   if (basis === undefined || !('views' in basis)) return new Map()
   const view = basis.views.find(each => each.target.scopeRef === text.value)
-  if (view === undefined) return new Map()
+  if (view?.state === undefined) return new Map()
   const result = evaluateSettings({ definition: view.definition, sources: view.state.sources })
   if (result.kind !== 'complete') return new Map()
   return new Map(

@@ -96,7 +96,7 @@
       },
       "apps/harness-server/src/rows/governance/tenant-settings-permissions.ts": {
         "count": 1,
-        "longest": 206
+        "longest": 203
       },
       "apps/harness-server/src/rows/session-provider/faces.ts": {
         "count": 1,
@@ -152,7 +152,7 @@
       },
       "packages/assets/settings/src/tenant-settings.ts": {
         "count": 1,
-        "longest": 182
+        "longest": 181
       },
       "packages/common/json-text/src/read.ts": {
         "count": 1,

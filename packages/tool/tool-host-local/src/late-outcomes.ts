@@ -10,6 +10,7 @@ import {
   resolveToolInvocationRef,
   type Access,
   type ConsumerRef,
+  type ControlRecord,
   type ToolCallId,
   type ToolDelivery,
   type ToolTerminal,
@@ -17,7 +18,15 @@ import {
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 import { isDismissed } from './forwarded-ends.ts'
 import type { StoredForward } from './invocation-forwarding.ts'
-import { isWaking, outcomeRequest, savingOf, type AskerEnd } from './late-outcome-judgments.ts'
+import {
+  endingControl,
+  endOf,
+  isStopAsked,
+  isWaking,
+  outcomeRequest,
+  savingOf,
+  type AskerEnd,
+} from './late-outcome-judgments.ts'
 import { sourceDomain, sourceKey } from './source-identities.ts'
 
 /** What came of a call after the call that had asked for it stopped waiting. One `request` is one outcome, however often it is told. */
@@ -82,12 +91,22 @@ type Tellers<P> = Readonly<{
 }>
 type At = Readonly<{ marked: boolean; asker: AskerEnd }>
 
-const wasStopped = (terminal: ToolTerminal): boolean =>
-  terminal.kind === 'interrupted' && terminal.cause.kind !== 'resume-rejected'
+const causeOf = (terminal: ToolTerminal) =>
+  terminal.kind === 'interrupted' ? terminal.cause : undefined
 
-export function endOf(terminal: ToolTerminal): AskerEnd {
-  if (terminal.kind === 'completed') return 'answered'
-  return wasStopped(terminal) ? 'stopped' : 'broke-off'
+export type EndingControl = Pick<ControlRecord, 'operation' | 'intent'>
+
+export function controlThatEnded(
+  terminal: ToolTerminal,
+  controls: readonly ControlRecord[],
+): EndingControl | null {
+  const cause = causeOf(terminal)
+  const ended = endingControl(cause, controls)
+  if (ended !== undefined || cause?.kind !== 'control') return ended ?? null
+  const unread = cause.withdrawn
+    ? ({ kind: 'withdraw', reach: 'foreground-and-unadmitted' } as const)
+    : ({ kind: 'stop' } as const)
+  return { operation: cause.operation, intent: unread }
 }
 
 /** Read after the place the outcome is saved in: a mark written since moves that place on. */
@@ -109,7 +128,9 @@ async function standingOf(
   if (row?.kind !== 'call')
     return { marked, asker: isStoppedMark(mark.record) ? 'stopped' : 'broke-off' }
   const { state } = row.call
-  return { marked, asker: state.phase === 'settled' ? endOf(state.terminal) : 'runs' }
+  if (state.phase !== 'settled') return { marked, asker: 'runs' }
+  const { terminal, controls } = state
+  return { marked, asker: endOf(terminal.kind, controlThatEnded(terminal, controls)?.intent.kind) }
 }
 
 async function wasAnswered(
@@ -143,10 +164,12 @@ export async function tellOutcome<P>(
   const { call } = target.ok
   const record = await store.readRecord({ kind: 'call', tenant, call }, CALL_RECORD_KEY)
   if (record.kind !== 'complete') return false
-  if (record.record?.kind === 'call' && isDismissed(record.record.call.state.controls)) return true
+  const controls = record.record?.kind === 'call' ? record.record.call.state.controls : []
+  if (isDismissed(controls)) return true
   const answered = asker === 'stopped' ? await wasAnswered(store, tenant, call) : true
   if (answered === null) return false
-  const targetStopped = wasStopped(delivery.terminal)
+  const targetStopped =
+    isStopAsked(controls) || controlThatEnded(delivery.terminal, controls) !== null
   return tell({
     principal,
     tenant,

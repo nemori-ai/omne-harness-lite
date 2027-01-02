@@ -1,6 +1,6 @@
 import { readProjectedSettingsState } from './projected-state.ts'
 import { defineSettings } from '@omne-harness/settings'
-import type { SettingsBasis, SettingsTargetView, SettingsFailure } from '@omne-harness/settings'
+import type { SettingsBasis, SettingsFailure } from '@omne-harness/settings'
 import type { ParticipantModule, ParticipantPort } from '@omne-harness/sql-contract/worker'
 import { targetViews } from './target-views.ts'
 import { canonical, digest, equal, json, withinBudget } from './encoding.ts'
@@ -21,7 +21,7 @@ function captureValues(
     reason,
   })
   const operation = snapshotOperation(input)
-  const views: SettingsTargetView[] = [],
+  const views: SettingsBasis['views'][number][] = [],
     unavailableProviders: string[] = []
   for (const projection of projected) {
     const { definition, definitionRef } = projection
@@ -36,8 +36,23 @@ function captureValues(
       continue
     }
     const value = readProjectedSettingsState(port, input.binding.domain.scope, projection)
-    if ('kind' in value) return value
-    views.push(value.view)
+    if (!('kind' in value)) {
+      views.push(value.view)
+      continue
+    }
+    const { reason, stored } = value
+    if (input.binding.request.mode === 'runtime') return rejected(reason)
+    const { sources, grants, target, asset, enabled } = projection
+    views.push({
+      target,
+      ...(asset === undefined ? {} : { asset }),
+      enabled,
+      definition,
+      definitionRef,
+      grants,
+      sources,
+      unsettled: { reason, stored: stored.state },
+    })
   }
   if (input.binding.request.mode === 'runtime' && unavailableProviders.length)
     return rejected('unavailable')

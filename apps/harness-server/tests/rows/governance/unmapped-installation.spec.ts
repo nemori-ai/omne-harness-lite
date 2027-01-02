@@ -34,16 +34,12 @@ it('installs and adopts a real asset without inventing an organization Settings 
     service: w.service,
     assets: w.owner,
     organizationTargets,
-    releaseSettings: {
-      observe: vi.fn(async () => ({ kind: 'current' }) as const),
-      rebase: vi.fn(),
-    },
+    settleSettings: vi.fn(async () => undefined),
     warn: vi.fn(),
   }
   expect(await installToolGovernance(input)).toEqual({ kind: 'installed' })
   expect(await installToolGovernance(input)).toEqual({ kind: 'installed' })
   expect(reads).not.toHaveBeenCalled()
-  expect(input.releaseSettings.rebase).not.toHaveBeenCalled()
   expect(input.warn).not.toHaveBeenCalled()
   const target = toolAssetTarget(w.entry, w.scope.tenantRef)
   expect(

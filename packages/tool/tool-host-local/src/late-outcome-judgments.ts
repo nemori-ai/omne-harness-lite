@@ -1,5 +1,20 @@
-/** Where the call that asked for an outcome stands: it still runs, it answered, it was stopped, or it broke off, its records gone too. */
+import type {
+  ControlRecord,
+  InterruptionCause,
+  ToolControl,
+  ToolTerminal,
+} from '@omne-harness/tool-contract'
+
+/** Where the call that asked for an outcome stands: it still runs, it answered, it was stopped or withdrawn, or it broke off: on its own, for a new message, at its limit, or with its records gone. */
 export type AskerEnd = 'runs' | 'answered' | 'stopped' | 'broke-off'
+
+export function endOf(
+  terminal: ToolTerminal['kind'],
+  by: ToolControl['kind'] | undefined,
+): Exclude<AskerEnd, 'runs'> {
+  if (terminal === 'completed') return 'answered'
+  return by === 'stop' || by === 'withdraw' ? 'stopped' : 'broke-off'
+}
 
 /** The place a target is registered in: nobody came yet, a target took it, or it is sealed for good. */
 export type Place = 'open' | 'taken' | 'sealed'
@@ -20,7 +35,32 @@ export function savingOf(at: Readonly<{ marked: boolean; asker: AskerEnd; teller
   return at.marked ? ('later' as const) : ('save' as const)
 }
 
-/** What was stopped wakes nobody, unless someone answered the call since. */
+type Asked = Pick<ControlRecord, 'operation' | 'intent' | 'progress'>
+const isStop = ({ intent, progress }: Asked): boolean =>
+  intent.kind !== 'background' && progress.kind !== 'rejected'
+export const isStopAsked = (controls: readonly Asked[]): boolean =>
+  controls.some(asked => asked.intent.kind === 'stop' && isStop(asked))
+const settledIt =
+  (cause: InterruptionCause) =>
+  ({ operation, intent }: Asked): boolean =>
+    cause.kind === 'control'
+      ? operation === cause.operation
+      : cause.kind === 'foreground-limit' &&
+        intent.kind === 'background' &&
+        intent.otherwise === 'stop'
+
+/** The control a call ended by. Controls are kept in the order they were taken: a stop from before what settled the call stands over it. */
+export function endingControl<C extends Asked>(
+  cause: InterruptionCause | undefined,
+  controls: readonly C[],
+): C | undefined {
+  if (cause === undefined) return undefined
+  const at = controls.findIndex(settledIt(cause))
+  const settling = controls[at]
+  if (settling?.intent.kind !== 'background') return settling
+  return controls.slice(0, at).find(isStop) ?? (cause.kind === 'control' ? settling : undefined)
+}
+
 export const isWaking = (
   at: Readonly<{ asker: AskerEnd; answered: boolean; targetStopped: boolean }>,
 ): boolean => !at.targetStopped && (at.asker !== 'stopped' || at.answered)

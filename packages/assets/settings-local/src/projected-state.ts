@@ -1,7 +1,9 @@
 import {
   evaluateSettings,
-  type SettingsFailure,
+  type SettingsDefinitionRef,
+  type SettingsState,
   type SettingsTargetView,
+  type SettingsUnsettledReason,
 } from '@omne-harness/settings'
 import type { StorageScope } from '@omne-harness/sql-contract'
 import type { ReadPort } from '@omne-harness/sql-contract/worker'
@@ -10,24 +12,32 @@ import { readStateRecord } from './records.ts'
 import { equal } from './encoding.ts'
 import { matchesSettingsSources } from './source-layout.ts'
 
+/** What is stored does not stand under the projection; it is handed out as it is stored. */
+export type UnsettledState = Readonly<{
+  kind: 'rejected'
+  reason: SettingsUnsettledReason
+  stored: Readonly<{ definitionRef: SettingsDefinitionRef; state: SettingsState }>
+}>
+
 export function readProjectedSettingsState(
   port: ReadPort,
   scope: StorageScope,
   projection: SettingsTargetProjection,
-): { view: SettingsTargetView; presence: 'absent' | 'present' } | SettingsFailure {
+): { view: SettingsTargetView; presence: 'absent' | 'present' } | UnsettledState {
   const { target, asset, enabled, definition, definitionRef, grants, sources } = projection
-  const fail = (reason: SettingsFailure['reason']): SettingsFailure => ({
-    kind: 'rejected',
-    reason,
-  })
   const current = readStateRecord(port, scope, target)
-  if (current && !equal(current.definitionRef, definitionRef)) return fail('definition_changed')
-  if (current && !matchesSettingsSources(current.sourceLayout, sources))
-    return fail('basis_changed')
   const state = current?.state ?? {
     revision: 0,
     sources: sources.map(({ sourceId: id }) => ({ id, values: [] })),
   }
+  const fail = (reason: SettingsUnsettledReason): UnsettledState => ({
+    kind: 'rejected',
+    reason,
+    stored: { definitionRef: current?.definitionRef ?? definitionRef, state },
+  })
+  if (current && !equal(current.definitionRef, definitionRef)) return fail('definition_changed')
+  if (current && !matchesSettingsSources(current.sourceLayout, sources))
+    return fail('basis_changed')
   if (evaluateSettings({ definition, sources: state.sources }).kind !== 'complete')
     return fail('incompatible')
   return {

@@ -216,7 +216,11 @@ describe('held.sync: everything the tenant holds, given after each change', () =
         handler: 'assets.list',
         protocol: 'assets-local/1',
         requestKey: randomUUID(),
-        input: { kind: 'held', domain: world.domain, lookup: { after, limit: 2 } },
+        input: {
+          kind: 'held',
+          domain: world.domain,
+          lookup: { declaring: false, after, limit: 2 },
+        },
       })
       if (read.kind !== 'read') throw new Error(JSON.stringify(read))
       return read.output as { items: { name: string }[]; next: string | null }
@@ -236,7 +240,7 @@ describe('held.sync: everything the tenant holds, given after each change', () =
         read(input) {
           const asked = input.input as { kind?: string; lookup?: { after: string | null } }
           if (asked.kind !== 'held') return storage.read(input)
-          const paged = { ...asked, lookup: { after: asked.lookup?.after ?? null, limit: 1 } }
+          const paged = { ...asked, lookup: { ...asked.lookup, limit: 1 } }
           return storage.read({ ...input, input: paged as never })
         },
       }),

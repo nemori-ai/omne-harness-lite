@@ -8,6 +8,8 @@ import {
 import { readStandaloneSettingsRecord as row } from './standalone-records.ts'
 import {
   defineSettings,
+  settingsIdentity,
+  type SettingDefinitions,
   type SettingsDefinitionRef,
   type SettingsTarget,
 } from '@omne-harness/settings'
@@ -31,6 +33,8 @@ function adoptDefinition(
     ReturnType<typeof StandaloneMutationSchema.parse>,
     { kind: 'provision' }
   >['record'],
+  /** Whether a version that is known already may come back worded otherwise. */
+  reworded: (definition: SettingDefinitions) => boolean = () => false,
 ) {
   const defined = defineSettings(record.definition)
   if (defined.kind !== 'defined') return fail('invalid_input')
@@ -52,12 +56,22 @@ function adoptDefinition(
     'SELECT digest FROM st_definitions WHERE definition_key = ? LIMIT 1',
     [definitionKey],
   ).rows[0]?.[0]
-  if (existing !== undefined && existing !== definitionRef.digest) return fail('definition_changed')
+  if (existing !== undefined && existing !== definitionRef.digest && !reworded(definition))
+    return fail('definition_changed')
   port.execute(
-    'INSERT INTO st_definitions (definition_key, digest) VALUES (?, ?) ON CONFLICT(definition_key) DO NOTHING',
+    'INSERT INTO st_definitions (definition_key, digest) VALUES (?, ?) ON CONFLICT(definition_key) DO UPDATE SET digest = excluded.digest',
     [definitionKey, definitionRef.digest],
   )
   return { definition, definitionRef }
+}
+function rewordedFrom(previous: ReturnType<typeof row>) {
+  return (definition: SettingDefinitions): boolean => {
+    const held = previous?.projection.definition
+    return (
+      held?.version !== definition.version ||
+      equal(settingsIdentity(held), settingsIdentity(definition))
+    )
+  }
 }
 function nextOwnerRevision(
   previous: ReturnType<typeof row>,
@@ -159,7 +173,11 @@ function provisionMany(facts: Readonly<Record<string, unknown>>, port: Participa
         previous.projection.definition.definitionId !== record.definition.definitionId)
     )
       return fail('definition_changed')
-    const adopted = adoptDefinition(port, record)
+    const adopted = adoptDefinition(
+      port,
+      record,
+      item.versionOfMeaning === true ? rewordedFrom(previous) : undefined,
+    )
     if ('kind' in adopted) return adopted
     const { definition, definitionRef } = adopted
     if (

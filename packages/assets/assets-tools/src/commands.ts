@@ -557,15 +557,14 @@ async function isLetThrough(
 ): Promise<boolean | undefined> {
   const read = await settle(async () => source.settings()?.list(asset))
   if (read === undefined || read === 'unavailable' || read === 'denied') return undefined
-  return (
-    read !== 'not-held' &&
-    read.some(
-      item =>
-        item.kind === 'ordinary' &&
-        item.writable === 'by-person' &&
-        item.effective.kind === 'set' &&
-        item.effective.value === true,
-    )
+  if (read === 'not-held') return false
+  if (read.some(({ kind }) => kind === 'unsettled')) return undefined
+  return read.some(
+    item =>
+      item.kind === 'ordinary' &&
+      item.writable === 'by-person' &&
+      item.effective.kind === 'set' &&
+      item.effective.value === true,
   )
 }
 

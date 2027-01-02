@@ -996,6 +996,25 @@ declare const settingView: {
                     readonly optional: true;
                     readonly since: 17;
                 };
+                readonly unsettled: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly reason: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                            readonly now: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 22;
+                };
             };
         },
         {
@@ -1267,6 +1286,25 @@ declare const settingView: {
                     };
                     readonly optional: true;
                     readonly since: 20;
+                };
+                readonly unsettled: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly reason: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                            readonly now: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 22;
                 };
                 readonly bound: {
                     rule: {
@@ -3695,6 +3733,10 @@ export declare const assetsProtocol: {
                         };
                         readonly revision: string;
                         readonly unit?: string;
+                        readonly unsettled?: {
+                            readonly now: string;
+                            readonly reason: string;
+                        };
                         readonly valueSchema: import("@omne-harness/json-text").JsonValue;
                     } | {
                         readonly bound: readonly string[] | null;
@@ -3754,6 +3796,10 @@ export declare const assetsProtocol: {
                             readonly target?: string;
                         }[];
                         readonly undeclared?: boolean;
+                        readonly unsettled?: {
+                            readonly now: string;
+                            readonly reason: string;
+                        };
                     } | {
                         readonly declaration: {
                             readonly appliesAt: string;
@@ -3882,6 +3928,10 @@ export declare const assetsProtocol: {
                         };
                         readonly revision: string;
                         readonly unit?: string;
+                        readonly unsettled?: {
+                            readonly now: string;
+                            readonly reason: string;
+                        };
                         readonly valueSchema: import("@omne-harness/json-text").JsonValue;
                     } | {
                         readonly bound: readonly string[] | null;
@@ -3941,6 +3991,10 @@ export declare const assetsProtocol: {
                             readonly target?: string;
                         }[];
                         readonly undeclared?: boolean;
+                        readonly unsettled?: {
+                            readonly now: string;
+                            readonly reason: string;
+                        };
                     } | {
                         readonly declaration: {
                             readonly appliesAt: string;

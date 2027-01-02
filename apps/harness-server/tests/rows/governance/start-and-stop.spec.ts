@@ -54,7 +54,7 @@ function world(
     }),
   } as unknown as Context
   const host = {
-    runtime: vi.fn(async (tenant: string) => {
+    runtimeAtOnce: vi.fn(async (tenant: string) => {
       opening.push(tenant)
       await new Promise<void>(open => gates.set(tenant, open))
       return undefined
@@ -77,7 +77,7 @@ it('starts without waiting for a tenant, and opens the registered ones one at a 
   expect(w.opening).toEqual(['a', 'b'])
   w.gates.get('b')?.()
   await turn()
-  expect(w.host.runtime).toHaveBeenCalledTimes(2)
+  expect(w.host.runtimeAtOnce).toHaveBeenCalledTimes(2)
   expect(w.warned).toEqual([])
 })
 
@@ -88,7 +88,7 @@ it('says so under the name of the row when the listing cannot be read, and opens
   expect(w.warned).toEqual([
     'governance: governance opening: the tenant domain listing answered denied; tenants open on first use',
   ])
-  expect(w.host.runtime).not.toHaveBeenCalled()
+  expect(w.host.runtimeAtOnce).not.toHaveBeenCalled()
 })
 
 it('stops by closing the host, then the sources once the host settled', async () => {

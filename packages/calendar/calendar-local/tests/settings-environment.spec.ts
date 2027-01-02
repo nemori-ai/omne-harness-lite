@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { createCalendarSettingsEnvironment } from '@omne-harness/calendar-local'
 import { calendarCallContextSchema } from '@omne-harness/calendar-contract'
-import type { SettingsBasis, SettingItem } from '@omne-harness/settings'
+import type { SettingsBasis, SettingItem, SettingsTargetView } from '@omne-harness/settings'
 import { SettingDefinitionsSchema } from '@omne-harness/settings'
 
 const context = calendarCallContextSchema.parse({
@@ -117,13 +117,14 @@ test('projects both values from one authorized basis under one revision', async 
 test('the revision moves with what the settings say, never with the revision of the catalog read', async () => {
   const { environment, read, basis } = fixture()
   const view = basis.views[0]!
+  if (view.state === undefined) throw new Error('the fixture is settled')
   const revisionOf = async (next: SettingsBasis) => {
     read.mockResolvedValue(next)
     const answer = await environment.read(context)
     if (answer.kind !== 'found') throw new Error(answer.kind)
     return answer.value.revision
   }
-  const having = (change: Partial<typeof view>) =>
+  const having = (change: Partial<SettingsTargetView>) =>
     revisionOf({ ...basis, views: [{ ...view, ...change }] })
   const saying = (value: string, locked: boolean) => ({
     id: 'tenant',
@@ -141,6 +142,16 @@ test('the revision moves with what the settings say, never with the revision of 
   const revisions = [first]
   for (const state of said) revisions.push(await having({ state }))
   expect(new Set(revisions).size).toBe(revisions.length)
+})
+
+test('what was set under another declaration is unavailable, not the default', async () => {
+  const { environment, read, basis } = fixture()
+  const { state, ...view } = basis.views[0]! as SettingsTargetView
+  read.mockResolvedValue({
+    ...basis,
+    views: [{ ...view, unsettled: { reason: 'definition_changed', stored: state } }],
+  })
+  expect(await environment.read(context)).toEqual({ kind: 'unavailable' })
 })
 
 test('a declared null calendar is preserved', async () => {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import type { ActingForTenantPrincipal } from '@omne-harness/identity'
+import type { ActingForTenantPrincipal, StandingDestinationResolver } from '@omne-harness/identity'
 import type {
+  ChangeSignal,
   SettingDefinitions,
   SettingsDefinitionRef,
   SettingsRebase,
@@ -31,19 +32,6 @@ export type ReleaseSettingsRebaseResult =
   | Readonly<{ kind: 'rebased'; revision: number }>
   | Readonly<{ kind: 'undecided' }>
   | Readonly<{ kind: 'unavailable'; phase: 'snapshot' | 'prepare' | 'commit' }>
-export type ReleaseSettingsObservation =
-  | Readonly<{ kind: 'current' }>
-  | Readonly<{ kind: 'changed'; stored: ReleaseSettingsStored }>
-  | Readonly<{ kind: 'unknown' }>
-
-export function observationOf(view: View | undefined): ReleaseSettingsObservation {
-  if (view === undefined) return { kind: 'unknown' }
-  if (view.presence !== 'unavailable') return { kind: 'current' }
-  return view.reason === 'definition_changed'
-    ? { kind: 'changed', stored: view.stored }
-    : { kind: 'unknown' }
-}
-
 /** The preparation that takes rebases only: no person asks for one, so it reserves no standing. */
 export function createRebaseBackend(backend: Omit<Backend, 'standing'>) {
   return createSettingsPreparationBackend<Principal>({
@@ -57,6 +45,28 @@ export function createRebaseBackend(backend: Omit<Backend, 'standing'>) {
       settle: async () => ({ kind: 'operation-conflict' }),
     },
   })
+}
+
+type Control = Readonly<{
+  destination: StandingDestinationResolver
+  changes: ChangeSignal<SettingsTarget>
+  close(): Promise<void>
+}>
+/** The control of what people change together with what is moved for them: whoever follows the settings is told of both. */
+export function withMaintenance(people: Control, maintenance: Control): Control {
+  return {
+    destination: people.destination,
+    changes: {
+      subscribe(listener) {
+        const leaving = [people, maintenance].map(({ changes }) => changes.subscribe(listener))
+        return () => leaving.forEach(leave => leave())
+      },
+    },
+    async close() {
+      await people.close()
+      await maintenance.close()
+    },
+  }
 }
 
 export async function rebaseThrough(

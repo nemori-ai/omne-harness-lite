@@ -65,6 +65,9 @@ export type ShutdownOptions = Readonly<{
   log?: (record: ShutdownRecord) => void
   stopsFirst?: ReadonlyMap<RowId, readonly RowId[]>
   drainMs?: number
+  /** Aborts when the stop is asked for again: what is in flight is not waited for any more. */
+  stopNow?: AbortSignal
+  waitsFor?: (calls: number, withinMs: number) => void
   /** Work done in the step of `row`: after whoever needs that row has ended, before what it needs stops. */
   withRow?: Readonly<{ row: RowId; run: () => Promise<HostFilesReport> }>
   afterStorage?: (deadlineMonotonicMs: number) => Promise<TelemetryShutdownReport>
@@ -159,10 +162,17 @@ async function stopOne(
   }
 }
 
+const LEAVES_WITHIN_MS = 500
+
 async function drainAll(
   frozen: Frozen,
   { deadline, clock, log }: StopBudget,
+  { stopNow = new AbortController().signal, waitsFor = () => {} }: ShutdownOptions,
 ): Promise<DrainOutcome[]> {
+  const waiting = {
+    calledOff: stopNow,
+    waitsFor: (calls: number) => waitsFor(calls, deadline - clock.now()),
+  }
   const draining = [...frozen.live].flatMap(([row, entry]) => {
     const drain = entry.handle.drain
     return drain === undefined ? [] : [{ row, drain, phase: entry.handle.phase }]
@@ -171,21 +181,26 @@ async function drainAll(
     draining.map(async ({ row, drain, phase }): Promise<DrainOutcome> => {
       log('drain-call', phase, row)
       const drained: Promise<StopResult> = Promise.resolve()
-        .then(() => drain(deadline))
+        .then(() => drain(deadline, waiting))
         .catch((error: unknown): StopResult => ({ kind: 'failed', detail: messageOf(error) }))
       const timer = clock.after(deadline - clock.now())
+      const left = Promise.withResolvers<void>()
+      const leave = () => void clock.after(LEAVES_WITHIN_MS).promise.then(left.resolve)
+      if (stopNow.aborted) leave()
+      else stopNow.addEventListener('abort', leave, { once: true })
       const winner = await Promise.race([
         drained.then(result => ({ result })),
         timer.promise.then(() => null),
+        left.promise.then(() => null),
       ])
-      if (winner !== null) {
-        timer.cancel()
-        return { row, result: winner.result }
-      }
+      stopNow.removeEventListener('abort', leave)
+      timer.cancel()
+      if (winner !== null) return { row, result: winner.result }
       void drained.then(late =>
         log('late-result', phase, row, `drain after deadline: ${late.kind}`),
       )
-      return { row, result: { kind: 'incomplete', detail: 'drain deadline reached' } }
+      const detail = stopNow.aborted ? 'the drain was called off' : 'drain deadline reached'
+      return { row, result: { kind: 'incomplete', detail } }
     }),
   )
 }
@@ -366,7 +381,7 @@ async function execute(
   let drains: DrainOutcome[] = []
   if (options.drainMs !== undefined) {
     const began = clock.now()
-    drains = await drainAll(frozen, { deadline: began + options.drainMs, clock, log })
+    drains = await drainAll(frozen, { deadline: began + options.drainMs, clock, log }, options)
     budget = { ...budget, deadline: budget.deadline + (clock.now() - began) }
   }
   const rest = await stopTheRest(
