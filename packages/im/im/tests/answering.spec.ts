@@ -754,7 +754,7 @@ describe('a round that answers and breaks off', () => {
   })
 
   it('is told though it goes on for long before, and is looked at ever more rarely while it does', async () => {
-    const { world, im, at, passes, told } = await given('going')
+    const { world, at, passes, told } = await given('going')
     for (let second = 0; second < 1_800; second += 15) await passes(15_000)
     expect(told()).toEqual([])
     expect(world.looked.length).toBeGreaterThan(5)
