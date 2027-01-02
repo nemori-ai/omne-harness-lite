@@ -16,10 +16,12 @@ export type OfficialDefinitions = Readonly<{
 }>
 
 /** Reads the definitions of the official layer as it is now, each judged once and kept past the release that brings it; undefined while the layer cannot be read. One that does not hold stops whoever asks, naming it. */
+export type OfficialNow = () => Promise<OfficialDefinitions | undefined>
+
 export function createOfficialDefinitions(ports: {
   official(): readonly OfficialAsset[] | 'unavailable'
   served: ServedDefinitions
-}): () => Promise<OfficialDefinitions | undefined> {
+}): OfficialNow {
   let known:
     | Readonly<{ of: readonly OfficialAsset[]; read: Promise<OfficialDefinitions> }>
     | undefined

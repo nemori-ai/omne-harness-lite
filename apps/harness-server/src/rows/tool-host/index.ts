@@ -13,6 +13,7 @@ import { registrantOf, releaseOf } from '../../entry/tool-release.ts'
 import { z } from 'zod'
 import { defineRow } from '../../row.ts'
 import { ToolOperatorSettingsImpl, toolOperatorSettingsKey } from './operator-settings.ts'
+import { tellBroughtTools } from './brought-tools.ts'
 import { setScriptSetting } from './script-host.ts'
 import { releaseAuthorInput, type ReleaseAuthorOptions } from './release-author.ts'
 
@@ -201,6 +202,7 @@ export function createToolHostPlugin(
         releaseAuthorInput(ctx, construction ?? {}, options),
       )
       const host = new Host(ctx)
+      tellBroughtTools(ctx)
       // After this body returns, so the author plugins load under a live coordinator.
       if (options.preload === true) setImmediate(() => void preloadRelease(ctx, host))
     },

@@ -9,7 +9,7 @@ import {
   type MediaView,
   type OmittedBlocks,
 } from '../media.ts'
-import type { JsonValue } from '@omne-harness/json-text'
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import {
   type Adoption,
   type ReasoningEffort,
@@ -39,7 +39,14 @@ import {
   wiredParams,
   type Materialized,
 } from '../engine-request.ts'
-import { cacheTarget, messagesJson, project, turnOf, type Projection } from './projection.ts'
+import {
+  cacheTarget,
+  messagesJson,
+  project,
+  turnOf,
+  wordsOfSystem,
+  type Projection,
+} from './projection.ts'
 import type {
   ChatCompletionsRecord,
   FamilyMeter,
@@ -78,10 +85,35 @@ function gatewayParams(
   return 'ok' in params ? { ok: [...params.ok, ...context.record.wire.fixed] } : params
 }
 
-function bodyOf(
-  context: RequestContext,
+const TOLD =
+  'This reply is read as data. Call tools first if you need them. When you reply without calling one, reply with one JSON value of this JSON Schema and nothing else, no code fence:'
+
+type Written = Readonly<{
+  projection: Projection
+  members: Readonly<Record<string, JsonValue>>
+}>
+
+// An output schema is a field, unless a tool may be called: most upstreams then hold every reply to it from the first
+// token, so no tool is called, or refuse the request. It is told in the last message instead.
+function writtenOf(
+  { record }: RequestContext,
   projection: Projection,
   params: readonly GatewayParam[],
+): Written {
+  const schema = params.find(param => param.field === 'response_format')?.value
+  const mayCall = projection.declared.length > 0 && projection.choice !== 'none'
+  if (schema === undefined || !mayCall) return { projection, members: gatewayMembers(params) }
+  const told = wordsOfSystem(`${TOLD}\n${writeJsonText(schema)}`, record.wire)
+  const rest = params.filter(param => param.field !== 'response_format')
+  return {
+    projection: { ...projection, messages: [...projection.messages, told] },
+    members: gatewayMembers(rest),
+  }
+}
+
+function bodyOf(
+  context: RequestContext,
+  { projection, members }: Written,
   plugins: JsonValue | undefined,
 ): Outcome<JsonValue, TransportFailure> {
   const { record } = context
@@ -95,7 +127,7 @@ function bodyOf(
   }
   return {
     ok: object({
-      ...gatewayMembers(params),
+      ...members,
       model: text(record.route.model),
       provider: object({
         order: list(record.serving.order.map(text)),
@@ -130,10 +162,11 @@ type RepresentInput = Readonly<{
 function shown(context: RequestContext, input: RepresentInput) {
   const params = gatewayParams(context, input.applied)
   if (!('ok' in params)) return params
-  const body = bodyOf(context, input.projection, params.ok, nativeParsing(input.media))
+  const written = writtenOf(context, input.projection, params.ok)
+  const body = bodyOf(context, written, nativeParsing(input.media))
   if (!('ok' in body)) return body
   const { representation, media } = input
-  const view = viewOf(input.projection, input.applied)
+  const view = viewOf(written.projection, input.applied)
   return { ok: { body: body.ok, view, representation, media } }
 }
 

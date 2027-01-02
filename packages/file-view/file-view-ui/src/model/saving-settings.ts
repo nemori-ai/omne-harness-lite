@@ -3,7 +3,7 @@ import {
   MOST_WRITES_ITEM,
   mostWritesOf,
 } from '@omne-harness/file-view-contract'
-import type { Reader, ScopeSource } from '@omne-harness/shell-contract'
+import { attachWhile, type Reader, type ScopeSource } from '@omne-harness/shell-contract'
 
 type Row = Readonly<{
   view: Readonly<{ item: string; kind: string; effective?: object }>
@@ -36,19 +36,21 @@ export function mostWritesIn(settings: Pick<SettingsView, 'getSnapshot'> | undef
 /** Reads what was set as soon as there is somebody it is set for, so that a save does not wait for it. */
 export function followSettings(keeper: Reader<SettingsKeeper>, scope: ScopeSource) {
   let settings: SettingsView | undefined
-  const follow = (): void => {
-    settings?.close()
-    const [tenant, keeps] = [scope.get(), keeper.get()]
-    settings = tenant === undefined ? undefined : keeps?.openIndependent(tenant, FILE_VIEW_PROVIDER)
-    settings?.read()
-  }
-  const stops = [scope.subscribe(follow), keeper.subscribe(follow)]
-  follow()
-  return {
-    mostWrites: () => mostWritesIn(settings),
-    stop: () => {
-      for (const stop of stops) stop()
+  const stop = attachWhile(keeper, keeps => {
+    const follow = (): void => {
       settings?.close()
-    },
-  }
+      const tenant = scope.get()
+      settings =
+        tenant === undefined ? undefined : keeps.openIndependent(tenant, FILE_VIEW_PROVIDER)
+      settings?.read()
+    }
+    const unfollow = scope.subscribe(follow)
+    follow()
+    return () => {
+      unfollow()
+      settings?.close()
+      settings = undefined
+    }
+  })
+  return { mostWrites: () => mostWritesIn(settings), stop }
 }

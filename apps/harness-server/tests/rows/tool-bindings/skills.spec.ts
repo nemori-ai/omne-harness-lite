@@ -21,7 +21,6 @@ import { succeed } from '@omne-harness/operation-result'
 import type { WorkSnapshot } from '@omne-harness/session-contract'
 import {
   createBoundSkills,
-  turnScopeOf,
   type SkillsBindingPorts,
 } from '../../../src/rows/tool-bindings/skills.ts'
 import { fixtureEnv, fixtureTenant, okOf } from '../../entry/support.ts'
@@ -304,14 +303,15 @@ describe('Skills binding: Skill answers become tool answers (table 2)', () => {
     const standing = async (access: unknown) => {
       read.push(access)
       return succeed({
-        creation: { workspace: 'somewhere' },
+        creation: { workspace: 'somewhere', workspaceAttachment: { instance: 'wsi_1' } },
         changes: [],
         run: { kind: 'active', run: 'run_1' },
       } as unknown as WorkSnapshot)
     }
     const { bound } = await setup({ catalog, readWork: standing })
     await bound.search({ query: '', after: null, limit: 5 }, signal)
-    expect(scopes).toEqual([{ key: 'run_1' }])
+    const selected = { kind: 'workspace', workspace: 'somewhere', instance: 'wsi_1' }
+    expect(scopes).toEqual([{ key: 'run_1', selected }])
     expect(read).toEqual([expect.objectContaining({ session: expect.any(String) })])
     expect(Object.keys(read[0] as object).sort()).toEqual(['principal', 'session', 'tenant'])
   })
@@ -775,43 +775,5 @@ describe('Skills binding: Skills from an entry source (C401, C404, C405)', () =>
       await bound.read({ skill: 'mcp__docs__style', offset: 0, maxBytes: 10 }, signal),
     ).toStrictEqual({ failure: { kind: 'not-found' } })
     expect(calls.filter(call => call[0] === 'sources')).toEqual([])
-  })
-})
-
-describe('the scope a Skills call names', () => {
-  const snapshot = (over: Record<string, unknown>) =>
-    ({
-      creation: { workspace: null },
-      changes: [],
-      run: { kind: 'active', run: 'run_1' },
-      ...over,
-    }) as unknown as WorkSnapshot
-  const at = { kind: 'workspace', value: 'somewhere' }
-  const away = { kind: 'workspace', value: null }
-
-  it('is the key of the running turn once the session has stood at a workspace, and none before', () => {
-    expect(turnScopeOf(snapshot({}))).toBeNull()
-    expect(turnScopeOf(snapshot({ changes: [away] }))).toBeNull()
-    expect(turnScopeOf(snapshot({ changes: [{ kind: 'model', value: 'x' }] }))).toBeNull()
-    expect(turnScopeOf(snapshot({ creation: { workspace: 'somewhere' } }))).toEqual({
-      key: 'run_1',
-    })
-    expect(turnScopeOf(snapshot({ changes: [at, away] }))).toEqual({ key: 'run_1' })
-    expect(turnScopeOf(snapshot({ changes: [at], run: { kind: 'none' } }))).toBeNull()
-  })
-
-  it('is the key of the running turn of a session that selected a DRB, marked so while the DRB is selected', () => {
-    const drb = { drb: 'drb_0123456789', basis: 'b' }
-    const toDrb = { kind: 'workspace', value: null, drb }
-    expect(turnScopeOf(snapshot({ creation: { workspace: null, drb } }))).toEqual({
-      key: 'run_1',
-      drb: 'drb_0123456789',
-    })
-    expect(turnScopeOf(snapshot({ changes: [toDrb] }))).toEqual({
-      key: 'run_1',
-      drb: 'drb_0123456789',
-    })
-    expect(turnScopeOf(snapshot({ changes: [toDrb, at] }))).toEqual({ key: 'run_1' })
-    expect(turnScopeOf(snapshot({ changes: [toDrb], run: { kind: 'none' } }))).toBeNull()
   })
 })

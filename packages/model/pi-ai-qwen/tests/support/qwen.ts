@@ -69,8 +69,8 @@ export const CONFIG: QwenFamilyConfig = {
 
 export const FAMILY = createQwenFamily(CONFIG)
 
-const [ONLY] = QWEN_RECORDS
-export const RECORD: QwenRecord = ONLY
+const [HEARING] = QWEN_RECORDS
+export const RECORD: QwenRecord = HEARING
 
 export function supplierOf(record: QwenRecord = RECORD): Supplier {
   return {

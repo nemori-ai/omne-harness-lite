@@ -8,16 +8,17 @@
     "reply is not JSON": "the reply did not parse"
   },
   "records": {
-    "z-ai/glm-5.2": {
+    "z-ai/glm-5.4": {
       "recordRevisionProbed": "1",
       "interface": "chat",
+      "observedOn": "2027-01-01",
       "attempts": [
         {
           "run": "first",
-          "status": 404,
-          "verdict": "refused 404",
+          "status": 200,
+          "verdict": "fits",
           "request": {
-            "model": "z-ai/glm-5.2",
+            "model": "z-ai/glm-5.4",
             "provider": {
               "allow_fallbacks": false,
               "order": [
@@ -25,7 +26,6 @@
               ],
               "require_parameters": true
             },
-            "stream": true,
             "max_tokens": 4096,
             "messages": [
               {
@@ -61,41 +61,15 @@
               }
             }
           },
-          "refusal": {
-            "error": {
-              "message": "No endpoints found for z-ai/glm-5.2. Every candidate endpoint was removed during routing: Filter by Tier Endpoint Rows removed deepinfra/fp4/flex (Excluded tier endpoint rows the request did not opt into); Filter by Parameters removed relace/fp4, siliconflow/fp8, featherless, z-ai/fp8; Filter by Fallback removed wafer/us, wafer, deepinfra/fp4, streamlake/fp8, coreweave/fp4, digitalocean, deepinfra/fp4/priority, alibaba/fp8, alibaba/fp8/us-east-1, nebius/fp4, baseten/fp8/us, together, baidu/fp8, baseten/fp8, venice/fp8, parasail/fp4, friendli/zdr, baseten/us/fast, baseten/fast, alibaba/fast.",
-              "code": 404,
-              "metadata": {
-                "routing_funnel": [
-                  {
-                    "step": "Initial Endpoints",
-                    "endpoint_count": 25
-                  },
-                  {
-                    "step": "Filter by Tier Endpoint Rows",
-                    "endpoint_count": 24,
-                    "reason": "Excluded tier endpoint rows the request did not opt into"
-                  },
-                  {
-                    "step": "Filter by Parameters",
-                    "endpoint_count": 20
-                  },
-                  {
-                    "step": "Filter by Fallback",
-                    "endpoint_count": 0
-                  }
-                ],
-                "failed_routing_step": "Filter by Fallback"
-              }
-            }
-          }
+          "stop": "stop",
+          "reply": "{\"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.1}"
         },
         {
           "run": "second",
-          "status": 404,
-          "verdict": "refused 404",
+          "status": 200,
+          "verdict": "fits",
           "request": {
-            "model": "z-ai/glm-5.2",
+            "model": "z-ai/glm-5.4",
             "provider": {
               "allow_fallbacks": false,
               "order": [
@@ -103,7 +77,6 @@
               ],
               "require_parameters": true
             },
-            "stream": true,
             "max_tokens": 4096,
             "messages": [
               {
@@ -139,34 +112,8 @@
               }
             }
           },
-          "refusal": {
-            "error": {
-              "message": "No endpoints found for z-ai/glm-5.2. Every candidate endpoint was removed during routing: Filter by Tier Endpoint Rows removed deepinfra/fp4/flex (Excluded tier endpoint rows the request did not opt into); Filter by Parameters removed relace/fp4, siliconflow/fp8, featherless, z-ai/fp8; Filter by Fallback removed wafer/us, wafer, deepinfra/fp4, streamlake/fp8, coreweave/fp4, digitalocean, deepinfra/fp4/priority, alibaba/fp8, alibaba/fp8/us-east-1, nebius/fp4, baseten/fp8/us, together, baidu/fp8, baseten/fp8, venice/fp8, parasail/fp4, friendli/zdr, baseten/us/fast, baseten/fast, alibaba/fast.",
-              "code": 404,
-              "metadata": {
-                "routing_funnel": [
-                  {
-                    "step": "Initial Endpoints",
-                    "endpoint_count": 25
-                  },
-                  {
-                    "step": "Filter by Tier Endpoint Rows",
-                    "endpoint_count": 24,
-                    "reason": "Excluded tier endpoint rows the request did not opt into"
-                  },
-                  {
-                    "step": "Filter by Parameters",
-                    "endpoint_count": 20
-                  },
-                  {
-                    "step": "Filter by Fallback",
-                    "endpoint_count": 0
-                  }
-                ],
-                "failed_routing_step": "Filter by Fallback"
-              }
-            }
-          }
+          "stop": "stop",
+          "reply": "{\"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.1}"
         }
       ]
     },

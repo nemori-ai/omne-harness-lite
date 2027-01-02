@@ -21,7 +21,7 @@ export const SWITCH_DESCRIPTION =
   'Change the workspace this session works in: relative paths and commands then start in it. It takes the place of the main workspace; the others attached stay. It does not attach one more at the same time. Pass a top-level JSON object (no command wrapper) with exactly one of directory, workspace. The change takes effect from your next step: make the calls that need the new directory then.'
 
 const NEXT_STEP =
-  'This takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. What the workspace brings, such as a skill or a tool, can be found from the next run on, not in this one.'
+  'This takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. What the workspace brings, such as a skill, a tool or an agent definition, is there from then on too.'
 
 const NOT_YOURS =
   'you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory that is to be a member of a DRB needs no switch: it is named by its ref where the DRB is made'

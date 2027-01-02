@@ -2,7 +2,7 @@ import type { RecordFact, RecordProvenance } from '@omne-harness/pi-ai-transport
 import type { ParameterTable } from '@omne-harness/pi-ai-transport/chat-completions'
 import { O200K_PROXY_TOKENIZER, type ProfileData } from '@omne-harness/pi-ai-transport/family-kit'
 import type { ImageRuleName } from './images.ts'
-import type { OpenAiRecord, OpenAiResponsesRecord } from './record.ts'
+import type { OpenAiChatRecord, OpenAiRecord, OpenAiResponsesRecord } from './record.ts'
 
 const OPENROUTER = 'openrouter'
 
@@ -260,6 +260,51 @@ function recordOf(item: Measured) {
   } as const satisfies OpenAiResponsesRecord
 }
 
+const PRO_MEASURED = '2027-01-01'
+
+const PRO_NOTES: Readonly<Partial<Record<RecordFact, string>>> = {
+  engine:
+    'the generic chat-completions interface, as on the other Pro models; 25 requests pinned to OpenAI answered text, tool calls and reasoning on it',
+  efforts:
+    'one request per effort: minimal, low, medium, high, xhigh and max accepted; none refused with 400 "Reasoning is mandatory for this endpoint and cannot be disabled."',
+  'reasoning-off':
+    'reasoning disabled, one request: refused with 400 "Reasoning is mandatory for this endpoint and cannot be disabled."',
+  'forced-tool-choice':
+    'tool_choice none, required and a named function, one request each: accepted and followed',
+  'ends-with-assistant':
+    'a request ending with an assistant message, and one ending with a system or a user reminder after it, one request each: accepted',
+  'replay-shape':
+    'reasoning_details come back as encrypted items and, at the higher efforts, summaries; carried back as they came, one request: 200 with input_transformations null',
+  'replay-binding':
+    'chat-completions reports no dropped reasoning, and an edited prefix was not measured, so no binding is declared',
+  cache:
+    'implicit: of three requests that only append to one prefix, the second read 5319 to 5329 of 6019 to 6250 input tokens from the cache and the third 5406 to 5415 of 6150 to 6327; the wire writes no breakpoint. How long a prefix is kept was not measured',
+  'system-placement':
+    'a system message before the first turn, and a system message after the last reply, one request each: accepted',
+  'usage-fields':
+    'prompt_tokens of a one-line prompt is 1775 to 2019, so it counts tokens the request does not show; the scope of the input count is therefore unknown',
+}
+
+function proOf(model: string) {
+  const name = `openai/${model}`
+  return {
+    name,
+    revision: '1',
+    route: { provider: OPENROUTER, model: name },
+    status: 'current',
+    ...CHAT,
+    wire: { ...CHAT.wire, cache: { kind: 'automatic', lifetime: null } },
+    parameters: PARAMETERS,
+    profile: {
+      ...ENDPOINT_PROFILE,
+      evidence: `OpenRouter endpoint metadata observed ${PRO_MEASURED} for ${name}: a 1050000-token context, a 922000-token max prompt and a 128000-token max completion on the OpenAI endpoint; not measured, since a request that fills the window costs dollars. Image in: one 64x64 PNG, the reply named its color. The image rule sol-luna-auto-proxy/1 is an inference: the OpenAI site gives no image rule for this model, so the rule of its model without Pro stands in. The 4194304-byte image limit is the offering of this project; no upstream per-image byte limit is established.`,
+    },
+    rules: RULES,
+    meter: { ...METER, image: 'sol-luna-auto-proxy/1' },
+    provenance: provenanceOf(name, '1', PRO_MEASURED, PRO_NOTES, OUTPUT_SCHEMA_FITS, PRO_MEASURED),
+  } as const satisfies OpenAiChatRecord
+}
+
 const DIRECT_MEASURED = '2026-11-27'
 
 const DIRECT_NOTES: Readonly<Partial<Record<RecordFact, string>>> = {
@@ -441,16 +486,6 @@ export const OPENAI_RECORDS = [
     profile: GPT61_TERRA_PROFILE,
     image: 'sol-luna-auto-proxy/1',
   }),
-  {
-    name: 'openai/gpt-5.6-sol-pro',
-    revision: '2',
-    route: { provider: OPENROUTER, model: 'openai/gpt-5.6-sol-pro' },
-    status: 'current',
-    ...CHAT,
-    parameters: PARAMETERS,
-    rules: RULES,
-    meter: { ...METER, image: 'gpt56-patch/1' },
-  },
   recordOf({
     model: 'gpt-5.6-terra',
     revision: '6',
@@ -503,6 +538,9 @@ export const OPENAI_RECORDS = [
     profile: gpt62Profile('gpt-6.2-sol'),
     image: 'sol-luna-auto-proxy/1',
   }),
+  proOf('gpt-6.2-astra-pro'),
+  proOf('gpt-6.2-sol-pro'),
+  proOf('gpt-6.1-terra-pro'),
   {
     name: 'gpt-6-luna',
     revision: '4',

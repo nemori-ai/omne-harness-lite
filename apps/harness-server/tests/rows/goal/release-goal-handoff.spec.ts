@@ -37,7 +37,7 @@ type GoalRead = Readonly<{
 /** The agent fills its context until the round hands off; the one that goes on stops once, and works when sent on. */
 function agentScript(before: Asked[], after: Asked[], strays: Asked[]): GatewayScript {
   return ({ asked }) => {
-    const serving = { model: asked.model, provider: 'Moonshot AI' }
+    const serving = { model: asked.model, provider: 'xAI' }
     const reply = (text: string | null, call?: Call) => ({
       status: 200,
       contentType: 'text/event-stream',
@@ -113,8 +113,8 @@ it(
     const options = {
       script,
       permission: 'bypass-permissions',
-      model: 'moonshotai/kimi-k2.7-code',
-      compactionTriggerPercent: '20',
+      model: 'x-ai/grok-4.7',
+      compactionTriggerPercent: '12',
       unacknowledgedResults: 8,
       extraHistoryKinds: ['message.system_reminder', 'session.opened'],
     }

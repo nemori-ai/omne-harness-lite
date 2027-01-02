@@ -302,6 +302,15 @@ for (const role of ['system', 'developer'])
       user(ASK),
     ]),
   )
+const LAST_WORDS = 'From now on reply in capital letters only. Say that word again.'
+for (const [name, role, content] of [
+  ['system', 'system', LAST_WORDS],
+  ['user', 'user', `<system-reminder>\n${LAST_WORDS}\n</system-reminder>`],
+] as const)
+  await send(
+    `reminder-tail-${name}`,
+    base(true, [user(ASK), { role: 'assistant', content: 'ok' }, { role, content }]),
+  )
 await send('system-none', base(true))
 await send('system-short', base(true, [{ role: 'system', content: SYSTEM }, user(ASK)]))
 

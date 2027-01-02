@@ -16,7 +16,6 @@ import {
 } from '@omne-harness/skill'
 import {
   skillBodyContract,
-  type CatalogEntry,
   type SkillAccess,
   type SkillCatalog,
 } from '@omne-harness/skill-contract'
@@ -33,19 +32,18 @@ import {
 import type { RankingParameters } from '@omne-harness/text-search'
 import {
   inWorkspace,
-  drbOfScope,
   tenantLayers,
-  turnKeyOf,
+  turnScopeIn,
   turnLayers,
   workspaceLayer,
+  type AssetLayers,
   type WorkspaceLayerPorts,
 } from '../tenant-assets/layers.ts'
+import type { TurnScope } from '../tenant-assets/turn.ts'
 import { tenantText } from '../../entry/tenant-scope.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
-import type { BroughtSkills } from './brought-block.ts'
+import type { Brought, BroughtAsset, BroughtRead } from '../tenant-assets/brought-block.ts'
 import type { SessionSkillsService } from './session-skills.ts'
-
-export type Brought = Readonly<{ entries: readonly CatalogEntry[]; beyond: number }>
 
 export type TenantSkills = Readonly<{
   catalog: SkillCatalog<unknown, unknown>
@@ -102,21 +100,22 @@ export function tenantSkills(
 ): TenantSkills {
   const contract = () => workspace.contractOf(SKILL, tenantText(tenant))
   const tenantLayer = tenantLayers(assets, sources, contract, official.assets)
+  const selectedIn = new WeakMap<object, AssetLayers>()
+  const selectedOf = (access: Access<unknown>, turn: TurnScope): AssetLayers => {
+    const made = selectedIn.get(turn) ?? workspaceLayer(workspace, access, turn, tenantLayer)
+    selectedIn.set(turn, made)
+    return made
+  }
   const layers = (access: Access<unknown>, scope: unknown) =>
-    turnLayers(tenantLayer, workspace, access, turnKeyOf(scope), drbOfScope(scope))
+    turnLayers(tenantLayer, workspace, access, turnScopeIn(scope))
   const kept = indexedInputs<unknown, unknown>(skillInputsFromAssets(tenantLayer), () =>
     held(SKILL),
   )
   const inputs = (access: Access<unknown>, scope: unknown) => {
-    const key = turnKeyOf(scope)
-    return key === null
+    const turn = turnScopeIn(scope)
+    return turn === null
       ? kept
-      : stackedInputs(
-          kept,
-          skillInputsFromAssets(
-            workspaceLayer(workspace, access, key, tenantLayer, drbOfScope(scope)),
-          ),
-        )
+      : stackedInputs(kept, skillInputsFromAssets(selectedOf(access, turn)))
   }
   const decisionsFor = (asWork: (principal: unknown) => boolean) =>
     createSkillDecisions<unknown, unknown>({
@@ -151,7 +150,7 @@ export function tenantSkills(
   const tenantAccess = accessOver(tenantLayer.readerOf)
   // A turn's reads go through its own layers; a call that names no turn shares the tenant's.
   const accessFor = (access: Access<unknown>, scope: unknown) =>
-    turnKeyOf(scope) === null ? tenantAccess : accessOver(layers(access, scope).readerOf)
+    turnScopeIn(scope) === null ? tenantAccess : accessOver(layers(access, scope).readerOf)
   const asSession = decisionsFor(() => true)
   return {
     catalog: createSkillCatalog({ resolution, readCheck }, { ranking }),
@@ -182,25 +181,24 @@ export function tenantSkills(
       }
     },
     async brought(access, scope, most) {
-      const key = turnKeyOf(scope)
-      if (key === null) return succeed({ entries: [], beyond: 0 })
-      const layer = skillInputsFromAssets<unknown, unknown>(
-        workspaceLayer(workspace, access, key, tenantLayer, drbOfScope(scope)),
-      )
+      const turn = turnScopeIn(scope)
+      if (turn === null) return succeed({ things: [], beyond: 0 })
+      const layer = skillInputsFromAssets<unknown, unknown>(selectedOf(access, turn))
       const named = await layer.identities(access, scope)
       if (!('ok' in named)) return named
       const first = named.ok.slice(0, most)
       const judged = await Promise.all(
         first.map(capability => asSession.resolution.resolve(access, scope, capability)),
       )
-      const entries = judged.flatMap((answer, at): CatalogEntry[] => {
+      const things = judged.flatMap((answer): BroughtAsset[] => {
         if (answer.kind !== 'adopted' || answer.ref.layer !== 'workspace') return []
-        const { name, description, tools } = answer.declared
-        const told = description === undefined ? {} : { description }
-        return [{ kind: 'adopted', capability: first[at]!, name, ...told, dependencies: tools }]
+        const { name, description } = answer.declared
+        const told = description === undefined ? {} : { for: description }
+        const { locator } = answer.ref
+        return [{ name, ...told, asset: 'ref' in locator ? locator.ref : '' }]
       })
       const unread = judged.filter(({ kind }) => kind === 'unknown').length
-      return succeed({ entries, beyond: unread + Math.max(0, named.ok.length - most) })
+      return succeed({ things, beyond: unread + Math.max(0, named.ok.length - most) })
     },
     async warm() {
       await asSession.resolution.adopted(accessOf(SESSION_WORK, tenant), null)
@@ -274,7 +272,7 @@ export function sessionSkillsOf(host: TenantSkillsHost): SessionSkillsService['s
   }
 }
 
-export function broughtSkillsOf(host: TenantSkillsHost, most: number): BroughtSkills {
+export function broughtSkillsOf(host: TenantSkillsHost, most: number): BroughtRead {
   return async (access, turn) => {
     const set = await host.get(access.tenant)
     return set === undefined ? CATALOG_UNKNOWN : set.brought(access, turn, most)

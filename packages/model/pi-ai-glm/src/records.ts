@@ -13,6 +13,8 @@ type Route = Readonly<{
   explicitToolNone: boolean
   /** What a request with an output schema came to on this route. */
   outputSchema: 'fits' | 'filtered' | 'ignored'
+  /** A route measured after the rest: its revision, its day, and what its pictures showed. */
+  later?: Readonly<{ revision: string; day: string; image: string }>
 }>
 
 type Effort = 'low' | 'medium' | 'high' | 'max'
@@ -52,6 +54,9 @@ const parameters = (route: Route): ParameterTable => ({
       : unsupported,
 })
 
+const RETENTION =
+  ' Retention, measured 2026-12-10 on glm-5.3-flashx through z-ai/fp8 (tests/fixtures/observations/cache-retention.json): a 5.6k-token prefix last used 20 seconds after it was written was read whole 1, 3, 5, 10, 20 and 40 minutes later and not 75 minutes later. Another upstream was not measured.'
+
 const OUTPUT_SCHEMA_NOTES = {
   fits: 'One request with a three-property schema and a prompt that did not ask for JSON: the reply was a JSON object that fits the schema.',
   filtered:
@@ -62,7 +67,7 @@ const OUTPUT_SCHEMA_NOTES = {
 
 function provenanceFor(route: Route): RecordProvenance {
   const evidence = 'packages/model/pi-ai-glm/tests/fixtures/observations/' + route.model + '.json'
-  const fact = (note: string) => ({ measuredAt: '2026-11-23', evidence, note })
+  const fact = (note: string) => ({ measuredAt: route.later?.day ?? '2026-11-23', evidence, note })
   return {
     engine: fact(
       'The pinned Chat Completions stream returned read_ticket. The following response contained the value supplied only by that tool.',
@@ -89,7 +94,7 @@ function provenanceFor(route: Route): RecordProvenance {
     ),
     cache: fact(
       'cache-1 through cache-3 append to one prefix. Only reported read and write amounts count.' +
-        ' Retention, measured 2026-12-10 on glm-5.3-flashx through z-ai/fp8 (tests/fixtures/observations/cache-retention.json): a 5.6k-token prefix last used 20 seconds after it was written was read whole 1, 3, 5, 10, 20 and 40 minutes later and not 75 minutes later. Another upstream was not measured.',
+        (route.later === undefined ? RETENTION : ' How long a prefix is kept was not measured.'),
     ),
     'system-placement': fact(
       'The tool sample used a separate system message and an object-root function.',
@@ -98,7 +103,7 @@ function provenanceFor(route: Route): RecordProvenance {
       'Stream receipts give prompt, completion, cache and billed cost. Cold calibration covers the single tool and 17 released tool schemas using the family representation and o200k proxy.',
     ),
     'output-schema': {
-      measuredAt: '2026-12-04',
+      measuredAt: route.later?.day ?? '2026-12-04',
       evidence: 'packages/model/pi-ai-glm/tests/fixtures/observations/output-schema.json',
       note: OUTPUT_SCHEMA_NOTES[route.outputSchema],
     },
@@ -114,14 +119,17 @@ function record(route: Route): GlmRecord {
   const format = route.model + '-reasoning-text/1'
   return {
     name,
-    revision: '3',
+    revision: route.later?.revision ?? '3',
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.upstream], reports: [route.reports] },
     wire: {
       roles: { instruction: 'system', reminder: 'user' },
       content: 'compact',
-      cache: { kind: 'automatic', lifetime: route.upstream === ZAI.upstream ? '2400' : null },
+      cache: {
+        kind: 'automatic',
+        lifetime: route.upstream === ZAI.upstream && route.later === undefined ? '2400' : null,
+      },
       image: route.image ? { mediaTypes: ['image/png'], detail: 'auto' } : null,
       fixed: [],
       usageTail: { maxFrames: 2 },
@@ -141,7 +149,8 @@ function record(route: Route): GlmRecord {
       evidence:
         'Window and output capacity come from the pinned endpoint snapshot. ' +
         (route.image
-          ? 'The adapter accepts PNGs up to 4 MiB. Image calibration uses measured prompt deltas for synthetic PNGs.'
+          ? 'The adapter accepts PNGs up to 4 MiB. Image calibration uses measured prompt deltas for synthetic PNGs.' +
+            (route.later?.image ?? '')
           : 'The adapter declares text input.'),
     },
     rules: {
@@ -170,7 +179,18 @@ const FITS = { outputSchema: 'fits' } as const
 const FILTERED = { outputSchema: 'filtered' } as const
 
 export const GLM_RECORDS = [
-  record({ ...ZAI, ...FILTERED, model: 'glm-5.2' }),
+  record({
+    ...ZAI,
+    ...FITS,
+    model: 'glm-5.4',
+    image: GLM_IMAGE_TOKENS,
+    later: {
+      revision: '1',
+      day: '2027-01-01',
+      image:
+        ' Plain squares of four colors, one request each: every one of 256 and of 512 pixels a side was named right; of 64 pixels a side one of four was, and two were answered as if no image had come.',
+    },
+  }),
   record({ ...ZAI, outputSchema: 'ignored', model: 'glm-5.3' }),
   record({ ...ZAI, ...FITS, model: 'glm-5.3-flash', image: GLM_IMAGE_TOKENS }),
   record({ ...ZAI, ...FITS, model: 'glm-5.3-flashx', image: GLM_IMAGE_TOKENS }),

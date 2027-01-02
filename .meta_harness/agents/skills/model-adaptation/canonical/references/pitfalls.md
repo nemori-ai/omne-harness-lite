@@ -29,7 +29,15 @@
 ## 消息形状
 
 - **新的 Claude 型号不接受预填（2026-11-18）。** Haiku 5.5 对末条是助手消息的请求答 400：`This model does not support assistant message prefill.`
+- **Gemini 把排在最后的 `system` 消息移出回合（2027-01-01）。** 历史是用户、助手、再一条 `system` 提醒时答 400：`Requests ending with a model turn are not supported.`同样的话放进带 `system-reminder` 标签的用户消息就收。提醒后面还有用户消息时看不出来，所以要单独测「提醒是最后一条」。Grok 与 Qwen 两种写法都收。
 - **Messages 上的推理档位只接受 `low` 到 `max`（2026-11-18）。** Haiku 5.5 对 `none` 与 `minimal` 答 400。
+
+- **带着工具又约束输出形状，多数上游就不再调工具（2027-01-01）。** 题目明明要先读文件，DeepSeek、GLM、Kimi、MiMo 仍直接编出一份合形状的答案，答 200，不报错；JSON 模式也一样，还常把工具的参数当答案写出来。Gemini 把工具与形状一起编成约束，工具多了答 400。Claude、OpenAI、Qwen4 Max 两样都做得到。传输层因此在带工具时只用话说明形状，不约束；新接一家照旧按这条规矩走，不用测它撑不撑得住。
+- **有上限而不写 `items` 的数组，会让整个请求被拒（2027-01-01）。** 工具参数里有 `{"type":"array","minItems":1}` 时，Qwen4 35B（`alibaba`）答 400 `Invalid request parameters`，DeepSeek V4 Flash（`deepinfra`）答 400 `Invalid grammar specification: 'triggers'`；补上 `"items":{}` 就收。探针只带一两件简单的工具看不出来，要带上产品真实的全套工具再测一次。
+
+## 上游还在不在
+
+- **端点清单里有，不等于调得通（2027-01-01）。** Kimi K2.7 Code 的端点还列着 `moonshotai`，真发请求答 404 `Not found the model`；Gemini 4 Argon 的清单里已经没有 `google-ai-studio`。核一批记录还能不能用，逐条发一次短请求，不要只读清单。先查厂商的停用公告，再定换上游还是撤。
 
 ## 请求多大
 

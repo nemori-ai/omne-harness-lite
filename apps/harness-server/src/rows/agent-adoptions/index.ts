@@ -7,6 +7,7 @@ import { contentDigest, definitionMappingsKey } from './definition-mappings.ts'
 import { DEFINITION_CATEGORY } from './entry.ts'
 import { defineRow } from '../../row.ts'
 import { agentAdoptionsConfig, type AgentAdoptionsConfig } from './config.ts'
+import { tellBroughtDefinitions } from './brought-definitions.ts'
 import { definitionEffectOf } from './definition-effect.ts'
 import { createDefinitionReading, type CategoryStanding } from './held-definitions.ts'
 import { agentPortraitOf } from './portrait.ts'
@@ -47,6 +48,7 @@ const plugin: Plugin.Object = {
     new AgentAdoptionsImpl(ctx, reading)
     new DefinitionMappingsImpl(ctx, { identity: contentDigest(config), defaultDefinition }, reading)
     new AgentDefinitionCatalogImpl(ctx, official, reading)
+    tellBroughtDefinitions(ctx, { layers, official, reading })
   },
 }
 

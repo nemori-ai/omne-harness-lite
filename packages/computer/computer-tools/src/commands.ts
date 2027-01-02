@@ -87,7 +87,7 @@ const USED: readonly Command[] = [
   {
     name: 'open',
     summary:
-      'Take a window of an application, or open a file in it; starts it if needed. Returns an outline.',
+      'Take a window of an app, or open a file in it; starts it if needed. Returns an outline.',
     program: data(['window', 'title', 'reading', 'outline', 'more', 'image'], {
       window: text,
       title: text,
@@ -137,7 +137,7 @@ const USED: readonly Command[] = [
   {
     name: 'read',
     readOnly: true,
-    summary: 'Read text or structure of a window or element.',
+    summary: 'Read a window or element.',
     program: data(['window', 'content', 'cursor'], {
       window: text,
       content: text,

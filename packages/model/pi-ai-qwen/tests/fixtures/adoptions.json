@@ -1,3 +1,5 @@
 [
-  {"name":"qwen/qwen3.8-omni-flash","revision":"3","digest":"7cbef181d27507f28211fdb56de7ee19bb8e84277193a9c1e24ec76f044c82c5"}
+  {"name":"qwen/qwen3.8-omni-flash","revision":"3","digest":"7cbef181d27507f28211fdb56de7ee19bb8e84277193a9c1e24ec76f044c82c5"},
+  {"name":"qwen/qwen4-max","revision":"1","digest":"46d3a254fca4b7bc7811172fb9e8fe8afa8df9897c5476402a868c8f2fd2f73d"},
+  {"name":"qwen/qwen4-35b-a3b","revision":"1","digest":"dc9bada41174d8603348bf73c3b8b2ccc4181cdf42e2ce9221dc5875ed8b3653"}
 ]
