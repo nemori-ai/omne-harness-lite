@@ -91,6 +91,7 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Office/look:auto',
         'Office/recalc:ask',
         'OmneExtensionPoints/read:auto',
+        'OmneExtensions/change-let-through:ask',
         'OmneExtensions/change:auto',
         'OmneExtensions/clear-data:ask',
         'OmneExtensions/configure:ask',
@@ -127,6 +128,7 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'IM/follow',
         'IM/draft',
         'IM/give',
+        'OmneExtensions/change-let-through',
       ]
       const choicesOf = (value: (typeof permissions)[number]) =>
         boundedAtAsk.includes(`${nameOf(value.owner)}/${value.item}`)

@@ -88,12 +88,23 @@ class TenantSettingsImpl extends TenantSettingsService {
     read: CatalogReading['read'],
     host: Pick<TenantGovernanceHost, 'settings'>,
     revisions: SettingsRevisions,
+    named: NamedItems = async (_, items) => items,
   ) {
     super(ctx)
     const face = faceOver()
-    this.list = (input, reading) => faceOver(reading).list(input)
+    this.list = async (input, reading) => {
+      const page = await faceOver(reading).list(input)
+      return page.kind === 'listed'
+        ? { ...page, items: await named(input.tenant, page.items) }
+        : page
+    }
     this.reading = () => catalogReading(read)
-    this.describe = input => face.describe(input)
+    this.describe = async input => {
+      const found = await face.describe(input)
+      if (found.kind !== 'described') return found
+      const [item = found.item] = await named(input.tenant, [found.item])
+      return { ...found, item }
+    }
     this.set = input => noted(revisions, input.tenant, face.set(input))
     this.clear = input => noted(revisions, input.tenant, face.clear(input))
     this.changes = (tenantRef, listener) => revisions.changes(tenantRef, listener)
@@ -134,6 +145,11 @@ class TenantActingSettingsImpl extends TenantActingSettingsService {
   }
 }
 
+type NamedItems = (
+  tenant: TenantId,
+  items: readonly SettingView[],
+) => Promise<readonly SettingView[]>
+
 export type TenantSettingsServiceOptions = Readonly<{
   host: Pick<TenantGovernanceHost, 'settings' | 'assets'>
   scope: Pick<GovernanceScope, 'deploymentId' | 'logicalServiceId'>
@@ -146,6 +162,7 @@ export type TenantSettingsServiceOptions = Readonly<{
   cards?: CardsReader
   validateWrite?: (tenant: TenantId, command: SettingsChange) => Promise<WriteOutcome | null>
   readRevision?(tenantRef: string): Promise<string | undefined>
+  named?: NamedItems
 }>
 
 const unavailable = { kind: 'rejected', reason: 'unavailable' } as const
@@ -281,6 +298,7 @@ export function provideTenantSettings(ctx: Context, given: TenantSettingsService
     catalogOf(options).read,
     options.host,
     revisions,
+    options.named,
   )
   new TenantAssetSettingsImpl(
     ctx,

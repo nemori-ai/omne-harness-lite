@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChangeImpact } from '@omne-harness/assets'
+import type { HeldSetting } from '@omne-harness/assets-tools'
 import { ALICE, bound, id, json, world } from './world.ts'
 
 type Told = Awaited<ReturnType<ChangeImpact['of']>>
@@ -95,5 +96,62 @@ describe('what is asked of the impact', () => {
     expect(enabled.asked).toEqual([
       { tenant: ALICE.tenant, capability: id('note', 'w'), change: 'enable' },
     ])
+  })
+})
+
+describe('one on which the user let something through unasked', () => {
+  const opened = (change: object = {}) =>
+    ({
+      kind: 'ordinary',
+      item: 'let.1',
+      title: '不用问',
+      revision: '1',
+      schema: { type: 'boolean' },
+      own: { kind: 'set', value: true },
+      effective: { kind: 'set', value: true },
+      source: 'tenant',
+      writable: 'by-person',
+      ...change,
+    }) as HeldSetting
+  const published = async (items: readonly HeldSetting[], brings?: string, more: object = {}) => {
+    const w = world({
+      settings: {
+        face: 'present',
+        items: new Map([['note/w', [...items]]]),
+        written: [],
+        ...more,
+      },
+    })
+    return bound(w).run('publish', {
+      id: 'op',
+      category: 'note',
+      name: 'w',
+      data: DATA,
+      ...(brings === undefined ? {} : { brings }),
+    })
+  }
+
+  it.each(['source', 'code', 'data', undefined])(
+    'is not published as %s: it says to send leave, which asks the user',
+    async brings => {
+      const answer = await published([opened()], brings)
+      expect(answer).toMatchObject({ failure: { kind: 'invalid', problems: [{ at: 'brings' }] } })
+      expect(JSON.stringify(answer)).toContain('it takes \\"leave\\"')
+      expect('ok' in (await published([opened()], 'leave'))).toBe(true)
+    },
+  )
+
+  it.each([
+    ['it is closed', opened({ effective: { kind: 'set', value: false } })],
+    ['nothing is set', opened({ effective: { kind: 'unset' } })],
+    ['the agent may write it itself', opened({ writable: 'yes' })],
+    ['it is a value and no switch', opened({ effective: { kind: 'set', value: 'on' } })],
+  ])('is as any other where %s', async (_, item) => {
+    expect('ok' in (await published([item], 'data'))).toBe(true)
+  })
+
+  it('is not published while what the user let through cannot be read', async () => {
+    const answer = await published([], 'data', { read: 'unavailable' })
+    expect(answer).toMatchObject({ failure: { kind: 'fault', effect: 'none' } })
   })
 })

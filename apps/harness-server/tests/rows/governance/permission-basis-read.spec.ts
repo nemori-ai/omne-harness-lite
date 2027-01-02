@@ -177,6 +177,7 @@ it('reads the basis of a real Agent action without a commit, and reads none once
         },
         adoptions: agent,
         sessionDomains,
+        superiors: async () => [],
       }),
       accepting: () => true,
     })
@@ -209,7 +210,13 @@ it('reads the basis of a real Agent action without a commit, and reads none once
     expect(basis.evaluation.constraints).toMatchObject([
       { id: 'agent-definition', kind: 'available', effect: { kind: 'bound', allowedSet: [] } },
     ])
-    expect(Object.keys(first).sort()).toEqual(['authorizations', 'consumer', 'reading', 'request'])
+    expect(Object.keys(first).sort()).toEqual([
+      'acting',
+      'authorizations',
+      'consumer',
+      'reading',
+      'request',
+    ])
     // The session's rows are read where the lookup says that session keeps them.
     expect(asked.at(-1)).toEqual({
       tenant: first.request?.scope.tenantId,

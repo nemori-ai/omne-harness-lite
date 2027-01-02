@@ -616,3 +616,13 @@ it('R21 a permission without targets shows no list of targets', async () => {
   await opened([permission()])
   expect(within(row('调用权限')).queryByLabelText('逐个目标的设定')).toBeNull()
 })
+
+it('R22 a permission names the agents the person let through for it, each with its target, and says nothing where there is none', async () => {
+  await opened([permission({ unasked: [{ by: 'packer' }, { by: 'tidy', target: 'git push' }] })])
+  expect(row('调用权限').textContent).toContain(
+    '这些 agent 做这件事不问你：packer、tidy（git push）',
+  )
+  cleanup()
+  await opened([permission()])
+  expect(row('调用权限').textContent).not.toContain('不问你')
+})

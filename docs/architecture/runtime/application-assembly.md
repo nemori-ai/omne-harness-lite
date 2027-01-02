@@ -602,7 +602,7 @@ flowchart LR
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `storage` | `storage`、`storageHost` |
 | `identity` | `storage`、`tenantStanding`、`identityGovernance`、`standingReservations`、`standingDestinationResolver`、`principalVerifier`、`outsideAccounts` |
-| `governance` | `storage`、`tenantDomainLookup`、`principalVerifier`、`identityGovernance`、`tenantStanding`、`standingReservations`、`governanceDirectoryPrincipals`、`governanceInstallationPrincipals`、`sessionPermissionBackend`、`standingDestinationResolver`、`currentToolPermission`、`sessionModesInstallation`、`tenantDomainRegistration`、`tenantRegistrations`、`tenantDomainScannerPrincipal` |
+| `governance` | `storage`、`tenantDomainLookup`、`principalVerifier`、`identityGovernance`、`tenantStanding`、`standingReservations`、`governanceDirectoryPrincipals`、`governanceInstallationPrincipals`、`sessionPermissionBackend`、`standingDestinationResolver`、`currentToolPermission`、`sessionModesInstallation`、`tenantDomainRegistration`、`tenantRegistrations`、`tenantDomainScannerPrincipal`、`definitionMappings` |
 | `tenant-assets` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration`、`principalVerifier`、`tenantStanding` |
 | `calendar` | `storage`、`tenantStanding`、`tenantScopePrincipals` |
 | `schedule` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration`、`tenantStanding` |

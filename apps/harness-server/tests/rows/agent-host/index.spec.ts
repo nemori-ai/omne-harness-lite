@@ -300,7 +300,6 @@ async function invoke(row: Plugin, execution: AgentExecutionId) {
       references: [],
       attributes: [],
     },
-    extensions: [],
   })
   controls.conditions.define(execution, conditions)
   controls.selection.select.always(() => ({ ok: selected }))

@@ -868,6 +868,7 @@ describe('a call whose gate no permission declaration releases', () => {
     declarationState: async () => ({ kind: 'not-held' }),
     source: () => undefined,
     dispatcherGrant: async () => null,
+    letThrough: async () => null,
     inquiry: async () => null,
     hasReviewer: () => false,
   })

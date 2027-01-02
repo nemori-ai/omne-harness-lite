@@ -105,6 +105,7 @@ export type SettingView = Readonly<{
           | Readonly<{ kind: 'undeclared' }>
         bound: readonly string[] | null
         editable: Editable
+        unasked?: readonly Readonly<{ by: string; target?: string }>[]
       }>
     | Readonly<{ kind: 'secret'; own: SecretState; official: SecretState; editable: Editable }>
   )

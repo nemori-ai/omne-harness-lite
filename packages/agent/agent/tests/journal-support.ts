@@ -281,5 +281,5 @@ export function adoptsBare(controls: Readonly<{ adoptions: TableAdoptions<Princi
     references: [],
     attributes: [],
   }
-  controls.adoptions.resolve.always(async () => succeed({ definition, extensions: [] }))
+  controls.adoptions.resolve.always(async () => succeed({ definition }))
 }
