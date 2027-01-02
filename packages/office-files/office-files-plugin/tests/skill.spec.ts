@@ -135,10 +135,12 @@ describe('the script', () => {
   })
 
   it('says what is wrong in a file, and what has to be there and is not', () => {
-    expect(ran('check', sheet)).toEqual({
-      status: 0,
-      said: 'Looked into the file: nothing wrong was found.\n',
-    })
+    const { status, said } = ran('check', sheet)
+    expect(status).toBe(0)
+    expect(said).toMatch(/^Looked into the file: nothing wrong was found\.\nTo know of it:\n/u)
+    expect(said).toContain(
+      'Numbers leaves them out; what they tell has to stand in words too: 预算!',
+    )
     expect(ran('check', sheet, '每家店上限')).toMatchObject({ status: 0 })
     expect(ran('check', sheet, '税率')).toMatchObject({
       status: 1,

@@ -129,6 +129,7 @@ export function checkedCells(pack: OfficePackage) {
     .flatMap(({ target }) => pack.relationsOf(target))
     .map(({ target }): Finding => ({ at: '', says: `linked with ${target}` }))
   return {
+    sheets,
     said: all.flatMap(({ said }) => said),
     errors: all.flatMap(({ errors }) => errors),
     uncounted: all.flatMap(({ uncounted }) => uncounted),

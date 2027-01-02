@@ -1,4 +1,4 @@
-import { checkOffice, type CheckName } from '@omne-harness/office-files'
+import { checkOffice, compareOffice, type CheckName } from '@omne-harness/office-files'
 import {
   document,
   paragraph,
@@ -208,6 +208,154 @@ describe('a check of a workbook', () => {
       '表!A1: XLOOKUP: a function that older and other programs may not know',
       ': the font 方正小标宋, which not every computer has',
     ])
+  })
+})
+
+describe('a check of what other programs do with a file', () => {
+  const LISTED = '<p:notesMasterIdLst><p:notesMasterId r:id="nm"/></p:notesMasterIdLst>'
+  const withNotes = (list: string, related = true) =>
+    slides([shape('标题 1', '字')], {
+      'ppt/presentation.xml': `<p:presentation><p:sldMasterIdLst/>${list}<p:sldIdLst><p:sldId r:id="s0"/></p:sldIdLst></p:presentation>`,
+      'ppt/_rels/presentation.xml.rels': relations(
+        ['s0', 'slide', 'slides/slide1.xml'],
+        ...(related ? [['nm', 'notesMaster', 'notesMasters/notesMaster1.xml'] as const] : []),
+      ),
+      ...(related && { 'ppt/notesMasters/notesMaster1.xml': '<p:notesMaster/>' }),
+    })
+
+  it('tells of a notes master that is not listed, and how to list it', () => {
+    const [found, ...others] = answer('opens-elsewhere', withNotes(''))
+    expect(others).toEqual([])
+    expect(found).toContain(LISTED)
+    expect(answer('opens-elsewhere', withNotes(LISTED))).toEqual([])
+    expect(answer('opens-elsewhere', withNotes('', false))).toEqual([])
+  })
+
+  it('lets the missing line be put in without calling it a change', () => {
+    const [base, now] = [withNotes(''), withNotes(LISTED)]
+    expect(compareOffice({ base, now, isNew: false, meant: [], at: 0 }, LIMITS)).toEqual({
+      kind: 'same',
+      isToTheByte: false,
+    })
+  })
+
+  const styled = (format: string, rows: string, more = '') =>
+    workbook([['表 1', `<worksheet><sheetData>${rows}</sheetData>${more}</worksheet>`]], {
+      'xl/_rels/workbook.xml.rels': relations(
+        ['s0', 'worksheet', 'worksheets/sheet1.xml'],
+        ['st', 'styles', 'styles.xml'],
+      ),
+      'xl/styles.xml': `<styleSheet><numFmts><numFmt numFmtId="170" formatCode="${format}"/></numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="170"/></cellXfs></styleSheet>`,
+    })
+  const month = (formula: string) =>
+    `<row r="1"><c r="A1" s="1"><v>202612</v></c><c r="B1"><f>${formula}</f><v>1</v></c><c r="C1"><f>${formula}</f><v>1</v></c></row>`
+  const MONTH = '0000&quot;-&quot;00'
+  it.each([
+    ['the number of a cell that shows words', MONTH, 'SUMIFS(D:D,E:E,"&lt;&gt;"&amp;$A$1)', true],
+    ['the same, by the name of its sheet', MONTH, 'COUNTIF(E:E,"&gt;="&amp;\'表 1\'!A1)', true],
+    ['a cell that shows its number', '#,##0', 'SUMIFS(D:D,E:E,"&lt;&gt;"&amp;$A$1)', false],
+    ['a cell that is not joined', MONTH, 'SUMIFS(D:D,E:E,$A$1)', false],
+    ['a cell of a sheet that is not there', MONTH, 'COUNTIF(E:E,"="&amp;没有!A1)', false],
+    ['a cell with nothing in it', MONTH, 'COUNTIF(E:E,"="&amp;Z9)', false],
+    ['another cell, whose name begins so', MONTH, 'SUMIFS(D:D,E:E,"&lt;&gt;"&amp;A12)', false],
+  ])('tells of a condition joined from %s', (_, format, formula, isTold) => {
+    const found = answer('shown-otherwise', styled(format, month(formula)))
+    expect(found).toHaveLength(isTold ? 1 : 0)
+    if (isTold) expect(found[0]).toMatch(/^表 1!B1: .*, in 2 formulas: Numbers compares/u)
+  })
+
+  it('looks for the joined cell in the sheet that is named, and passes over words', () => {
+    const cell = (at: string, inside: string) =>
+      `<worksheet><sheetData><row r="1"><c r="${at}" ${inside}</c></row></sheetData></worksheet>`
+    const joined = cell('B1', '><f>COUNTIF(E:E,"&lt;&gt;"&amp;参数!$A$1)</f><v>1</v>')
+    const both = (taken: string) =>
+      workbook(
+        [
+          ['算', joined],
+          ['参数', cell('A1', taken)],
+        ],
+        {
+          'xl/_rels/workbook.xml.rels': relations(
+            ['s0', 'worksheet', 'worksheets/sheet1.xml'],
+            ['s1', 'worksheet', 'worksheets/sheet2.xml'],
+            ['st', 'styles', 'styles.xml'],
+          ),
+          'xl/styles.xml': `<styleSheet><numFmts><numFmt numFmtId="170" formatCode="${MONTH}"/></numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="170"/></cellXfs></styleSheet>`,
+        },
+      )
+    const found = answer('shown-otherwise', both('s="1"><v>202612</v>'))
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatch(/^算!B1: "<>"&参数!\$A\$1: Numbers/u)
+    const counted = both('s="1"><f>6*2</f><v>12</v>')
+    expect(answer('shown-otherwise', counted)).toHaveLength(1)
+    const words = both('s="1" t="inlineStr"><is><t>甲</t></is>')
+    expect(answer('shown-otherwise', words)).toEqual([])
+  })
+
+  it('tells of colors that a formula decides, and not of those a value decides', () => {
+    const rule = (type: string, area: string) =>
+      `<conditionalFormatting sqref="${area}"><cfRule type="${type}"><formula>1</formula></cfRule></conditionalFormatting>`
+    const rules = rule('cellIs', 'A1') + rule('expression', 'B2:C9') + rule('expression', 'D1')
+    const found = answer('shown-otherwise', styled('0', '', rules))
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatch(/^表 1!B2:C9: colors .* 1 more place/u)
+    expect(answer('shown-otherwise', styled('0', '', rule('cellIs', 'A1')))).toEqual([])
+  })
+
+  it('tells once of functions whose value stays as it was', () => {
+    const one = (formula: string) =>
+      sheet([
+        { f: formula, v: 1 },
+        { f: formula, v: 1 },
+      ])
+    expect(answer('shown-otherwise', one('TEXT(C1,"0%")'))).toEqual([
+      '表!A1: TEXT and N: Numbers keeps the last value and calculates it no more',
+    ])
+    for (const other of ['IF(C1="TEXT(",1,2)', 'MIN(C1)', 'MYTEXT(C1)'])
+      expect(answer('shown-otherwise', one(other))).toEqual([])
+  })
+
+  const point = (of: number) => `<c:dPt><c:idx val="${String(of)}"/></c:dPt>`
+  const values = '<c:val><c:numCache><c:pt idx="0"/><c:pt idx="1"/></c:numCache></c:val>'
+  const ser = (inside = '') => `<c:ser>${inside}${values}</c:ser>`
+  const bars = (...all: string[]) => `<c:barChart>${all.join('')}</c:barChart>`
+  const byHand = '<c:dLbls><c:dLbl><c:tx/></c:dLbl></c:dLbls>'
+  it.each([
+    ['one bar of two', bars(ser(point(0))), 'a bar with a color of its own'],
+    ['bars beside another series', bars(ser(point(0) + point(1)), ser()), 'a bar with a color'],
+    ['every bar of the only series', bars(ser(point(0) + point(1))), undefined],
+    ['the parts of a pie', `<c:pieChart>${ser(point(0))}</c:pieChart>`, undefined],
+    ['a label by hand', bars(ser(byHand)), 'labels written by hand'],
+    ['a label of its own place', bars(ser('<c:dLbl><c:idx val="0"/></c:dLbl>')), undefined],
+  ])('tells what Keynote does with %s', (_, plot, says) => {
+    const chart = `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="2" name="图 1"/></p:nvGraphicFramePr><c:chart r:id="c"/></p:graphicFrame>`
+    const found = answer(
+      'shown-otherwise',
+      slides([chart], {
+        'ppt/slides/_rels/slide1.xml.rels': relations(['c', 'chart', '../charts/c.xml']),
+        'ppt/charts/c.xml': `<c:chartSpace><c:chart><c:plotArea>${plot}</c:plotArea></c:chart></c:chartSpace>`,
+      }),
+    )
+    expect(found).toHaveLength(says === undefined ? 0 : 1)
+    if (says !== undefined) expect(found[0]).toContain(`: ${says}`)
+  })
+
+  const numbered = (says: string, used: string, byStyle = '') =>
+    document(
+      `<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="${used}"/></w:numPr></w:pPr><w:r><w:t>押金</w:t></w:r></w:p>`,
+      {
+        'word/styles.xml': `<w:styles><w:style w:styleId="H1"><w:pPr><w:numPr><w:numId w:val="${byStyle}"/></w:numPr></w:pPr></w:style></w:styles>`,
+        'word/numbering.xml': `<w:numbering><w:abstractNum w:abstractNumId="7"><w:lvl w:ilvl="0"><w:numFmt w:val="chineseCounting"/><w:lvlText w:val="${says}"/></w:lvl></w:abstractNum><w:num w:numId="3"><w:abstractNumId w:val="7"/></w:num></w:numbering>`,
+      },
+      [['nu', 'numbering', 'numbering.xml']],
+    )
+  it('tells of automatic numbers with words, where they are used', () => {
+    expect(answer('shown-otherwise', numbered('第%1条', '3'))).toEqual([
+      ': automatic numbers such as 第%1条: Pages shows the number without the words',
+    ])
+    expect(answer('shown-otherwise', numbered('（%1）', '3'))).toEqual([])
+    expect(answer('shown-otherwise', numbered('第%1条', '4'))).toEqual([])
+    expect(answer('shown-otherwise', numbered('第%1条', '4', '3'))).toHaveLength(1)
   })
 })
 
