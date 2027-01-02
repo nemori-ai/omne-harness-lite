@@ -190,7 +190,9 @@ export function createJobs(
     const answer = await talks
       .opensJob(tenant, { request, shows, title, isApart: copy !== undefined })
       .catch(() => 'unknown' as const)
-    if (answer === 'unknown') return steps(tenant, job.id, 'going')
+    const isLate = Date.parse(clock.now()) - Date.parse(job.at) >= limits.beginsWithinMs
+    if (answer === 'unknown')
+      return isLate ? steps(tenant, job.id, 'refused', 'no-answer') : steps(tenant, job.id, 'going')
     if (answer !== 'open') return steps(tenant, job.id, 'refused', answer)
     const said = await talks
       .say(tenant, {

@@ -424,6 +424,19 @@ describe('the person hears', () => {
     }
   })
 
+  it('that it was not begun where nobody could tell for ten minutes, and it is tried no more', async () => {
+    const at = await asked()
+    at.world.opens.push(...Array.from({ length: 100 }, () => 'unknown' as const))
+    await at.starts()
+    for (let quarter = 0; quarter < 39; quarter += 1) await goesOn(at.world, at.im, 15_000)
+    expect(heard(at)).toEqual([])
+    for (let quarter = 0; quarter < 3; quarter += 1) await goesOn(at.world, at.im, 15_000)
+    expect(heard(at)).toMatchObject([{ kind: 'not-begun', why: 'no-answer' }])
+    const left = at.world.opens.length
+    await goesOn(at.world, at.im, 60_000)
+    expect(at.world.opens).toHaveLength(left)
+  })
+
   it('nothing where it was only slow to begin', async () => {
     const at = await asked()
     at.world.opens.push('unknown')

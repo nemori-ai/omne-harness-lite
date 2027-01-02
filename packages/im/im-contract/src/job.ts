@@ -4,7 +4,7 @@ export type Quoted = Readonly<{ by: string; text: string }>
 export type JobState = 'opening' | 'working' | 'over'
 export type JobCopy = 'held' | 'letting' | 'let'
 export type JobPlace = 'none' | 'copy' | 'workspace'
-export type NotBegun = 'refused' | 'no-copies' | 'no-room' | 'too-many'
+export type NotBegun = 'refused' | 'no-answer' | 'no-copies' | 'no-room' | 'too-many'
 /** Something a colleague wants made, that the person let be made: the conversation that makes it, and the talk it is for. `copy`: its own one of the workspace, where it is not made right there; held until the person lets it, and `letting` until the copy was told. */
 export type Job = Readonly<{
   /** By the call that asked the person, so the same call starts it once. */

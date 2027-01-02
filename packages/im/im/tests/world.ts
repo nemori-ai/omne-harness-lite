@@ -32,6 +32,7 @@ export const LIMITS: ImLimits = {
   givenUpMs: 60_000,
   keptMs: 14 * 86_400_000,
   jobMs: 15_000,
+  beginsWithinMs: 600_000,
 }
 export const TENANT = 't'
 /** What the world takes for a code. */

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CALENDAR } from '../rows/im/agenda.ts'
 import { HOUSE_INTERFACE } from '../../../../packages/im/im-contract/tests/stand-in/house.ts'
@@ -31,6 +31,12 @@ export async function help(run) {
   const li = as('xiaoli')
   const main = page.getByRole('main')
   laysOut(d)
+  const base = join(d.dir, 'files', '华东退货项目')
+  const filesThere = () =>
+    readdirSync(base, { recursive: true })
+      .filter(name => !name.startsWith('.'))
+      .toSorted()
+  const laid = filesThere()
   await connects(run, hands)
 
   const briefs = page.getByRole('region', { name: '代答说明' })
@@ -119,6 +125,8 @@ export async function help(run) {
   }
   await both('work-made')
   d.record(`  - 交之前给人看的：${(await main.innerText()).slice(-1_200)}`)
+  const early = filesThere().filter(name => !laid.includes(name))
+  if (early.length > 0) throw new Error(`there before the person let it: ${early.join('、')}`)
   const before = (await ours()).length
   await lets.first().click()
   d.step('做完先给我看，看过全文才点的放行')
@@ -126,6 +134,10 @@ export async function help(run) {
   await talk.click()
   await settles(before + 1)
   await shot('work-given')
+  const came = () => filesThere().filter(name => !laid.includes(name))
+  for (const until = Date.now() + 90_000; came().length === 0 && Date.now() < until;)
+    await sleep(2_000)
+  d.step(`放行之前，工作区里一个新文件都没有；放行之后合进来的：${came().join('、') || '没有'}`)
   d.step(`同事拿到的：${(await ours()).at(-1).text}`)
   const said = JSON.stringify(await inGroup())
   if (TITLES.test(said)) throw new Error('what stands in the calendar got out')

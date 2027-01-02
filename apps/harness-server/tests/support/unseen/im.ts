@@ -85,6 +85,7 @@ export const imDomain: MakesDomain = async (sessions): Promise<Domain> => {
       givenUpMs: 1,
       keptMs: 1e12,
       jobMs: 1e12,
+      beginsWithinMs: 1e12,
     },
   })
   const { exchanges, hearing } = im

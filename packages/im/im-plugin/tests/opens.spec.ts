@@ -190,12 +190,12 @@ describe('opening one that makes something for a colleague', () => {
   it.each([
     ['no-room', { kind: 'barred', why: 'no-room', said: 'full' }],
     ['no-copies', { kind: 'barred', why: 'no-copies', said: 'others lie in it' }],
-    ['unknown', { kind: 'unknown' }],
+    ['unknown', { kind: 'unknown', said: 'not now' }],
   ])('is not opened without one: %s', async (answer, kept) => {
     const { created, asked, opens, warned } = opening({ laid: kept })
     expect(await opens(apart(asked))).toBe(answer)
     expect(created).toEqual([])
-    expect(warned).toHaveLength(answer === 'unknown' ? 0 : 1)
+    expect(warned).toHaveLength(1)
   })
 
   it.each([

@@ -63,6 +63,7 @@ it.each([
   ['no-copies', '嵌着别的仓库'],
   ['no-room', '磁盘'],
   ['too-many', '「工作区」页'],
+  ['no-answer', '一直开不起来'],
   ['refused', '代答说明'],
 ] as const)('says what kept it from being made, and what to do: %s', async (why, part) => {
   const bodies: string[] = []

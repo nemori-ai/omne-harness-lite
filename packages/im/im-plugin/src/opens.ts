@@ -111,10 +111,9 @@ export function createOpens(
       const { workspace, instance } = shows
       const of = { tenant, session, operation, name: title, workspace, instance, held: HELD }
       const laid = await host.copies(ctx).lay(of)
-      if (laid.kind === 'unknown') return 'unknown'
-      if (laid.kind === 'barred') {
-        logger.warn('nothing is made for a colleague, for no copy could be laid: %s', laid.said)
-        return laid.why
+      if (laid.kind !== 'laid') {
+        logger.warn('no copy is laid to make something for a colleague in: %s', laid.said)
+        return laid.kind === 'barred' ? laid.why : 'unknown'
       }
       ;({ place } = laid)
     }

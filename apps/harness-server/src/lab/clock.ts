@@ -45,7 +45,8 @@ export function createLabClock(start: SavedTime): LabClock & Readonly<{ source: 
   }
   setSpeed(speed)
   const source: TimeSource = Object.freeze({
-    now: () => time.source.now(),
+    // As the clock of the system reads: what keeps an instant keeps whole milliseconds.
+    now: () => Math.floor(time.source.now()),
     elapsed: () => time.source.elapsed(),
     after: (delayMs, fire, options) => time.source.after(delayMs, counted(fire), options),
     at: (epochMs, fire, options) => time.source.at(epochMs, counted(fire), options),

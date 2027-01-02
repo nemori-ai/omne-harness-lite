@@ -16,7 +16,8 @@ import { notBuiltText } from '../rows/workspace-copies/dispatch-side.ts'
 type Copies = ReturnType<ImHost['copies']>
 type Laid = Awaited<ReturnType<Copies['lay']>>
 type NotBegun = Extract<Laid, { kind: 'barred' }>['why']
-const UNKNOWN: Laid = { kind: 'unknown' }
+const unknown = (said: string): Laid => ({ kind: 'unknown', said })
+const AWAY = 'the workspaces are away'
 const barred = (why: NotBegun, said: string): Laid => ({ kind: 'barred', why, said })
 
 function notBuilt(refusal: CopyNotBuilt): Laid {
@@ -34,7 +35,7 @@ export const copiesOf: ImHost['copies'] = (ctx: Context) => {
   return {
     async lay({ tenant, session, operation, name, held, ...at }) {
       const [caller, copies] = [asPerson(tenant), ctx.get(workspaceCopiesKey, false)]
-      if (caller === null || copies === undefined) return UNKNOWN
+      if (caller === null || copies === undefined) return unknown(AWAY)
       const workspace = workspaceCodec.parse(at.workspace)
       const [instance, line] = [instanceId(at.instance), lineOfWork(session)]
       const asked = operationId(operation)
@@ -48,14 +49,15 @@ export const copiesOf: ImHost['copies'] = (ctx: Context) => {
         held,
       })
       if (built.kind === 'refused') return notBuilt(built.refusal)
-      if (built.kind === 'unavailable' || built.kind === 'unknown') return UNKNOWN
+      if (built.kind === 'unavailable') return unknown(built.diagnostic)
+      if (built.kind === 'unknown') return unknown('whether the copy is laid')
       if (built.kind !== 'built') return barred('refused', `the workspace is ${built.kind}`)
       const copy = built.roots[0]?.copy
       if (copy == null) return barred('no-copies', 'no copy of the workspace was laid')
       const principal = caller.principal as Principal
       const asPlace = { principal, tenant, workspace: workspace.value, instance: copy }
       const there = await workspaceTargets(ctx)?.check(asPlace)
-      if (there?.kind !== 'attachable') return UNKNOWN
+      if (there?.kind !== 'attachable') return unknown(`the copy is ${there?.kind ?? 'away'}`)
       const { attachment, attached } = there
       return {
         kind: 'laid',

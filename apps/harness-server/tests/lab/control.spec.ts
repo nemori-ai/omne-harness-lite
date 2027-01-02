@@ -66,4 +66,11 @@ describe('lab control lines', () => {
     expect(clock.time.source.now() - before).toBeGreaterThanOrEqual(20 * 3600)
     clock.time.run('manual')
   })
+
+  it('reads whole milliseconds, as the clock of the system does, wherever it was set and however fast it goes', () => {
+    const clock = createLabClock({ wall: START + 0.4, speed: 7.3 })
+    for (let times = 0; times < 50; times += 1)
+      expect(Number.isInteger(clock.source.now())).toBe(true)
+    clock.time.run('manual')
+  })
 })

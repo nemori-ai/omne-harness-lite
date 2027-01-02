@@ -47,7 +47,7 @@ export type OwnCopies = Readonly<{
   ): Promise<
     | Readonly<{ kind: 'laid'; place: SessionPlace }>
     | Readonly<{ kind: 'barred'; why: NotBegun; said: string }>
-    | Readonly<{ kind: 'unknown' }>
+    | Readonly<{ kind: 'unknown'; said: string }>
   >
   letLand(at: Readonly<{ tenant: TenantId; session: string }>): Promise<'let' | 'unknown'>
 }>

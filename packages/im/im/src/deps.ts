@@ -19,6 +19,7 @@ export type ImLimits = Readonly<{
   keptMs: number
   /** How often a conversation that makes something is looked at, until something came of it, and how soon one that answers is. */
   jobMs: number
+  beginsWithinMs: number
 }>
 export type Deps = Readonly<{
   store: ImStore

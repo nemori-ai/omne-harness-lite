@@ -11,9 +11,8 @@ export const createLetting = <P>({
     const tenant = tenantText(access)
     if (tenant === null) return 'no-copy'
     const done = await answering(async () => {
-      const mine = readIn(await store.copiesFor(tenant, line)).filter(
-        ({ state }) => state.kind !== 'closed',
-      )
+      // A closed one may be there again with the next round.
+      const mine = readIn(await store.copiesFor(tenant, line))
       for (const { copy } of mine) committed(await store.onCopies('let-land', { tenant, copy }))
       return mine.length === 0 ? ('no-copy' as const) : ('let' as const)
     })
