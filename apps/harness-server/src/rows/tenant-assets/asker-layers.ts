@@ -30,7 +30,8 @@ export function askerLayersOf(
     drb: () => ctx.get(drbKey) as DrbService | undefined,
     categories: () => ctx.get(assetCategoriesKey)?.view,
   }
-  return async ({ tenant, turn }) => {
+  const made = new WeakMap<Turn, Promise<AssetLayers | undefined>>()
+  const layersOf = async ({ tenant, turn }: LayerAsker): Promise<AssetLayers | undefined> => {
     const encoded = tenantCodec.encode(tenant)
     const service = ctx.get(tenantAssetsKey)
     if (!encoded.ok || service === undefined) return undefined
@@ -43,17 +44,14 @@ export function askerLayersOf(
       () => workspace.contractOf(category, encoded.value),
       service.official,
     )
-    if (turn === undefined || (await relationEnded(ctx, turn))) return held
-    return turnLayers(held, workspace, turn.access, turn.key, turn.drb)
+    return turn === undefined ? held : turnLayers(held, workspace, turn.access, turn)
   }
-}
-
-/** A turn whose tenant is no longer let into the workspace reads nothing from it: that is read, not unknown. */
-async function relationEnded(ctx: Context, turn: Turn): Promise<boolean> {
-  try {
-    const adopted = await ctx.get(workspaceSourcesKey)?.adopted(turn.access, { key: turn.key })
-    return adopted?.kind === 'not-permitted'
-  } catch {
-    return false
+  // Whoever reads several names in one turn passes the same turn: they are read from one layer.
+  return asker => {
+    const { turn } = asker
+    if (turn === undefined) return layersOf(asker)
+    const known = made.get(turn) ?? layersOf(asker)
+    made.set(turn, known)
+    return known
   }
 }

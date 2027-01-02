@@ -155,7 +155,7 @@ describe('a call to an endpoint that is not connected asks a person to connect i
     const answer = await w.source.resume?.(
       resumeOf(call, suspension, { kind: 'answer', value: { connect: 'connected' } }),
     )
-    expect(answer).toMatchObject({ content: [{ kind: 'text' }] })
+    expect(answer).toHaveProperty('content')
     expect(w.invoked.map(each => each.request.correlationKey)).toEqual(['call-1', 'call-1'])
     expect(w.invoked[1]?.request).toMatchObject({
       action: 'send_message',

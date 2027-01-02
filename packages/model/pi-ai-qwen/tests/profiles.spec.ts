@@ -14,14 +14,21 @@ import { componentAdoption } from '@omne-harness/pi-ai-transport/family-kit'
 const PROFILES = officialQwenProfiles({ retryPolicy: RETRY, compactionTriggerPercent: '80' })
 
 describe('officialQwenProfiles', () => {
-  it('gives the one profile of qwen/qwen3.8-omni-flash, taking text and voice, from the record', () => {
+  it('gives one profile per record; that of qwen/qwen3.8-omni-flash, taking text and voice, from the record', () => {
     const supplier = recordAdoption(QWEN_OWNER, RECORD)
     const evidence = componentAdoption(QWEN_OWNER, RECORD, 'evidence')
     const finite = (amount: string) => [
       { supplier, limit: { kind: 'finite', amount, source: evidence } },
     ]
     const unknown = [{ supplier, limit: { kind: 'unknown' } }]
-    expect(PROFILES).toEqual([
+    expect(PROFILES.map(profile => [profile.suppliers[0].model, profile.reasoningEfforts])).toEqual(
+      [
+        ['qwen/qwen3.8-omni-flash', ['low', 'medium', 'xhigh']],
+        ['qwen/qwen4-max', ['low', 'high', 'xhigh']],
+        ['qwen/qwen4-35b-a3b', ['low', 'high', 'xhigh']],
+      ],
+    )
+    expect(PROFILES.slice(0, 1)).toEqual([
       {
         kind: 'llm',
         suppliers: [{ adoption: supplier, provider: 'openrouter', model: RECORD.name, replay: {} }],

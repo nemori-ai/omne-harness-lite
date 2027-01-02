@@ -9,7 +9,7 @@ const sse = (events: readonly unknown[]) =>
 
 /** The model whose usage rule counts the uncached input, and the one whose rule leaves it unknown. */
 const INPUT_KNOWN = 'moonshotai/kimi-k3.1-pro'
-const INPUT_UNKNOWN = 'openai/gpt-5.6-sol-pro'
+const INPUT_UNKNOWN = 'openai/gpt-6.2-sol-pro'
 const UPSTREAMS: Readonly<Record<string, string>> = {
   [INPUT_KNOWN]: 'Moonshot AI',
   [INPUT_UNKNOWN]: 'OpenAI',

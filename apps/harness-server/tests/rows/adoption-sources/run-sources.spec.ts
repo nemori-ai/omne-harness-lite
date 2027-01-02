@@ -23,6 +23,7 @@ import {
   adoptWorkspace,
   type RunSourcesPorts,
 } from '../../../src/rows/adoption-sources/run-sources.ts'
+import { selectionKey } from '../../../src/rows/tenant-assets/selected-turns.ts'
 import { drbOverMemory, type Given } from '../tenant-assets/drb-support.ts'
 
 const organization = organizationCodec.parse('org_0123456789abcdefghjkmnpqrs')
@@ -60,6 +61,7 @@ const snapshot = (over: Partial<Record<keyof WorkSnapshot, unknown>> = {}) =>
     pending: ['inp_first'],
     creation: { workspace: WORKSPACE, workspaceAttachment: { instance: 'wsi_1', basis: 'b' } },
     changes: [],
+    revisions: { workspace: '0', declarations: '0' },
     ...over,
   }) as unknown as WorkSnapshot
 
@@ -195,7 +197,8 @@ describe('adopting the sources a DRB gives when a run starts', () => {
     const atDrb = snapshot({ creation: { workspace: null, drb: { drb: id, basis: 'b' } } })
     const w = world(async () => succeed(atDrb))
     const ports: RunSourcesPorts = { ...w.ports, drb: () => drb.services() }
-    const recorded = async (key: string) => drb.services().selection.adopted(drb.asker(WHO), key)
+    const recorded = async (key: string) =>
+      drb.services().selection.adopted(drb.asker(WHO), selectionKey(key, '0'))
     return { ...w, drb, id, atDrb, ports, recorded }
   }
   const keysOf = (adopted: readonly unknown[]) =>
@@ -251,7 +254,9 @@ describe('adopting the sources a DRB gives when a run starts', () => {
     ).toBe('these gave nothing: workspace:wsi_1 (its sources could not be read)')
     const taken = await drbWorld([])
     const other = await taken.drb.make(WHO, [asset])
-    await taken.drb.services().selection.adopt(taken.drb.asker(WHO), other, 'run-1')
+    await taken.drb
+      .services()
+      .selection.adopt(taken.drb.asker(WHO), other, selectionKey('run-1', '0'))
     expect(await adoptWorkspace(taken.ports, WHO, taken.atDrb, 'run-1')).toBe(
       'the DRB refused the adoption: this key recorded what another DRB gave',
     )

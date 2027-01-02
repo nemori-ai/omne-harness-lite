@@ -13,7 +13,13 @@ import {
 } from '@omne-harness/session-contract'
 import type { InstanceId, WorkspaceSources } from '@omne-harness/workspace-contract'
 import { tenantText } from '../../entry/tenant-scope.ts'
-import { adoptMembers, layoutsNow, membersOf } from '../tenant-assets/selected-turns.ts'
+import {
+  adoptMembers,
+  layoutsNow,
+  membersOf,
+  selectionKey,
+} from '../tenant-assets/selected-turns.ts'
+import { selectedNow, type TurnScope } from '../tenant-assets/turn.ts'
 
 export type RunSourcesPorts = Readonly<{
   readWork(
@@ -45,11 +51,13 @@ async function adoptDrb(
   access: SessionAccess<unknown>,
   selected: SelectedDrb,
   key: string,
+  revision: string,
 ): Promise<string | null> {
   const drb = ports.drb()
   if (drb === undefined) return 'the DRB service is absent'
   const who = { tenant: tenantText(access.tenant) as DrbTenantId, principal: access.principal }
-  const answer = await drb.selection.adopt(who, selected.drb as DrbId, key)
+  const recorded = selectionKey(key, revision)
+  const answer = await drb.selection.adopt(who, selected.drb as DrbId, recorded)
   if (answer.kind === 'refused') return `the DRB refused the adoption: ${answer.refusal.reason}`
   if (answer.kind === 'basis-unavailable')
     return `the DRB cannot give its sources: ${answer.reason}`
@@ -75,7 +83,8 @@ export async function adoptWorkspace(
 ): Promise<string | null> {
   const selection = selectedResource(work)
   if (selection.kind === 'none') return null
-  if (selection.kind === 'drb') return adoptDrb(ports, access, selection, key)
+  if (selection.kind === 'drb')
+    return adoptDrb(ports, access, selection, key, work.revisions.workspace)
   const sources = ports.sources()
   const layouts = layoutsNow(ports, tenantText(access.tenant))
   if (sources === undefined || layouts === undefined) return 'the workspace sources are absent'
@@ -92,27 +101,28 @@ async function adopt(
   ports: RunSourcesPorts,
   command: StartRun,
   access: SessionAccess<unknown>,
-): Promise<Readonly<{ key: string | null; failed: string | null }>> {
+): Promise<Readonly<{ turn: TurnScope | null; failed: string | null }>> {
   const read = await ports.readWork(access)
-  if (read === undefined) return { key: null, failed: 'the session cannot be read' }
+  if (read === undefined) return { turn: null, failed: 'the session cannot be read' }
   if ('failure' in read)
-    return { key: null, failed: `the session read answered ${read.failure.kind}` }
+    return { turn: null, failed: `the session read answered ${read.failure.kind}` }
   const key = runKeyOf(read.ok, command)
-  if (key === null) return { key, failed: null }
-  return { key, failed: await adoptWorkspace(ports, access, read.ok, key) }
+  if (key === null) return { turn: null, failed: null }
+  const failed = await adoptWorkspace(ports, access, read.ok, key)
+  return { turn: { key, selected: selectedNow(read.ok) }, failed }
 }
 
-/** Adopts once for the run a command starts, and answers the key of that run; null when it starts none. */
+/** Adopts once for the run a command starts, and answers what that run reads its layer by; null when it starts none. */
 export async function adoptForStartedRun(
   ports: RunSourcesPorts,
   command: StartRun,
   access: SessionAccess<unknown> | undefined,
-): Promise<string | null> {
+): Promise<TurnScope | null> {
   if (access === undefined) return null
   try {
-    const { key, failed } = await adopt(ports, command, access)
+    const { turn, failed } = await adopt(ports, command, access)
     if (failed !== null) ports.report(failed)
-    return key
+    return turn
   } catch (cause) {
     ports.report(`adopting the workspace sources threw: ${String(cause)}`)
     return null

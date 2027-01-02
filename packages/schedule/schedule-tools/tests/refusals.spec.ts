@@ -10,6 +10,7 @@ const RESUME: Called = {
   params: { schedule: 's', revision: 5 },
 }
 const LIST: Called = { tool: 'Schedules', command: 'list', params: { after: 'c' } }
+const SHOW: Called = { tool: 'Schedules', command: 'show', params: { schedule: 's' } }
 const SUBSCRIBE: Called = {
   tool: 'Schedules',
   command: 'subscribe',
@@ -112,6 +113,12 @@ const TABLE: readonly (readonly [Code, Called, object, string])[] = [
     LIST,
     {},
     `${ONE} after: it is of an older list; leave it out to start again; you gave "c".`,
+  ],
+  [
+    'stale_basis',
+    SHOW,
+    { reason: 'kept_changing' },
+    'did not run: what it reads kept changing while it was read. Nothing was done; send the same call again.',
   ],
   [
     'operation_key_conflict',

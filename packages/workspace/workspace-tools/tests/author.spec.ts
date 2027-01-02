@@ -210,7 +210,7 @@ describe('a SwitchWorkspace call', () => {
   it.each<[SwitchAnswer, string]>([
     [
       { kind: 'switched', directory: '/work/feature', associated: true, unfinished: [], still: [] },
-      'done SwitchWorkspace directory=/work/feature associated=yes\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. What the workspace brings, such as a skill or a tool, can be found from the next run on, not in this one.',
+      'done SwitchWorkspace directory=/work/feature associated=yes\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. What the workspace brings, such as a skill, a tool or an agent definition, is there from then on too.',
     ],
     [
       {
@@ -220,7 +220,7 @@ describe('a SwitchWorkspace call', () => {
         unfinished: ['还有 3 个文件没合。'],
         still: ['Nothing can be written there.'],
       },
-      'done SwitchWorkspace directory=unknown associated=no\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. What the workspace brings, such as a skill or a tool, can be found from the next run on, not in this one. Nothing can be written there. 还有 3 个文件没合。',
+      'done SwitchWorkspace directory=unknown associated=no\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. What the workspace brings, such as a skill, a tool or an agent definition, is there from then on too. Nothing can be written there. 还有 3 个文件没合。',
     ],
   ])('answers %j in words the model can act on', async (answer, text) => {
     expect(await fixture().run({ directory: '/a' }, answering(answer).bound)).toBe(text)

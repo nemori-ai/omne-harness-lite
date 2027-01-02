@@ -193,7 +193,7 @@ const createdOf = (created: Created) => ({
 })
 
 const FROM_NEXT_STEP =
-  'What was attached is in reach from your next step. What it brings, such as a skill or a tool, can be found from the next run on, not in this one.'
+  'What was attached is in reach from your next step. So is what it brings, such as a skill, a tool or an agent definition.'
 
 /** The answer of a use that followed a create: a failure is told as it is, the DRB stays made. */
 function useAnswerOf(outcome: DrbOutcome<null>): unknown {

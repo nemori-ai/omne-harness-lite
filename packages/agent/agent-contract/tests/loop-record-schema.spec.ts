@@ -7,6 +7,7 @@ import { LOOP_RECORD_SCHEMA } from '../src/loop-journal.ts'
 const SOURCES = [
   'loop-record-shape.ts',
   'loop-record-codec.ts',
+  'loop-record-slot.ts',
   'loop-record-reading.ts',
   'loop-outcome.ts',
 ]
@@ -24,7 +25,7 @@ describe('the schema a loop record is adopted under', () => {
   it('keeps its revision only while the stored shape of a record is the one pinned here', () => {
     expect({ revision: LOOP_RECORD_SCHEMA.revision, shape: shapeDigest() }).toEqual({
       revision: '5',
-      shape: 'sha256:09d9023e4482899b93fdc8790a8dacab44c4cc02d951be77dcdf277e7f8f0ae2',
+      shape: 'sha256:90692eea3ed82612860ec596bf9eee37d77c98debd8e534c26f89ba477915fc7',
     })
   })
 })

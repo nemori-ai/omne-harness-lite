@@ -1,4 +1,5 @@
 import {
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -45,6 +46,25 @@ describe('the record of connections', () => {
       origin: 'call-1',
       to: 'a.example:443',
     })
+  })
+
+  it('keeps each of the first connections of a new deployment, however many come at once', async () => {
+    const at = join(directory, 'new', 'connections')
+    const record = connectionRecord(at, 14, () => Date.parse('2026-12-30T12:00:00Z'))
+    await Promise.all(Array.from({ length: 8 }, () => record.keep(line, about)))
+    const kept = readFileSync(join(at, '2026-12-30.jsonl'), 'utf8')
+    expect(kept.trim().split('\n')).toHaveLength(8)
+  })
+
+  it('makes its place again for the next connection when it could not be made for one', async () => {
+    mkdirSync(directory, { recursive: true })
+    const taken = join(directory, 'taken')
+    writeFileSync(taken, '')
+    const record = connectionRecord(join(taken, 'connections'), 14, () => 0)
+    await expect(record.keep(line, about)).rejects.toThrow()
+    rmSync(taken)
+    await record.keep(line, about)
+    expect(readdirSync(join(taken, 'connections'))).toEqual(['1970-01-01.jsonl'])
   })
   const writeRecord = (name: string) => writeFileSync(join(directory, name), '')
 })

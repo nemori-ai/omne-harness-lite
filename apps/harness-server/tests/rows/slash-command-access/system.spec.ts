@@ -100,7 +100,7 @@ describe('a system command, on the release tree', () => {
 
         const before = await client['read-model-selection'](target)
         const current = (before as { body: { model: string } }).body.model
-        const other = current === 'z-ai/glm-5.3' ? 'z-ai/glm-5.2' : 'z-ai/glm-5.3'
+        const other = current === 'z-ai/glm-5.4' ? 'z-ai/glm-5.3-flash' : 'z-ai/glm-5.4'
         const asked = requests.length
         const changed = await send('in-1', `/model ${other}`)
         expect(changed).toEqual({

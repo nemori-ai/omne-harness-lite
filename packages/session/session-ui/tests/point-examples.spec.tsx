@@ -12,7 +12,7 @@ async function declared(point: typeof sessionToolCall | typeof sessionBlockRende
 }
 
 describe('the examples of the points the session draws by key', () => {
-  it('a card for one tool draws the name and the state of the call', async () => {
+  it('a card for one tool draws the value the tool returned, and leaves a call without one to the host', async () => {
     const shell = await declared(sessionToolCall)
     const { key } = exampleOf(sessionToolCall.contract).member
     const subject = {
@@ -27,11 +27,13 @@ describe('the examples of the points the session draws by key', () => {
       startedAtMs: null,
       callId: null,
       gathered: null,
-      result: '三条结果',
+      result: '{"total":3}',
       say: async () => ({ kind: 'sent' as const }),
     }
     const drawn = sessionToolCall.draw(shell, key, subject, () => 'generic')
-    expect(renderToStaticMarkup(<>{drawn}</>)).toBe(`<div>${key}: completed</div>`)
+    expect(renderToStaticMarkup(<>{drawn}</>)).toBe('<div>Total: 3</div>')
+    const open = { ...subject, state: 'working' as const, result: null }
+    expect(sessionToolCall.draw(shell, key, open, () => 'generic')).toBe('generic')
     expect(sessionToolCall.contract.gives).toContain('the subject (one call of the tool: session;')
   })
 

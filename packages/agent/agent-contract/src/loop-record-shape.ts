@@ -184,6 +184,7 @@ export type LoopRecordEntry =
       index: number
     }>
   | Readonly<{ kind: 'truncation-reminded'; call: CallNo }>
+  | Readonly<{ kind: 'again-reminded'; call: CallNo }>
   | Readonly<{ kind: 'judged'; call: CallNo; action: ActionId; verdict: LoopVerdict }>
   | Readonly<{
       kind: 'nested-asked'
