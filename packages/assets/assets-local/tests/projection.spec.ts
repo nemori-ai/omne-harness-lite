@@ -6,7 +6,7 @@ import {
   type SettingsPageKeySchema,
 } from '@omne-harness/settings-local'
 import { assetsSettingsProjectionCommand, assetsSqlMaterials } from '../src/index.ts'
-import { createCategoryPoint, type BodyContract } from '@omne-harness/assets'
+import { createCategoryPoint, type CategoryContribution } from '@omne-harness/assets'
 import {
   definition,
   grants,
@@ -244,7 +244,9 @@ async function pagesOf(
   return { pages, extents }
 }
 const noSettings = { ...service.contract, category: 'note', settings: () => null }
-async function pagedWorld(contract: Pick<BodyContract, 'settings'> = service.contract) {
+async function pagedWorld(
+  contract: Pick<CategoryContribution['contract'], 'settings'> = service.contract,
+) {
   const point = createCategoryPoint()
   point.contribute({ ...service, contract: { ...service.contract, ...contract } })
   point.contribute({

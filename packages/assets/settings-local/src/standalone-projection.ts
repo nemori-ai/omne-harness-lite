@@ -9,10 +9,9 @@ import {
   projectStandaloneSettingsRecord as projection,
 } from './standalone-records.ts'
 import { canonical, digest, json, stateKey, withinBudget } from './encoding.ts'
-import { SettingsTargetSchema } from '@omne-harness/settings'
+import { SettingsTargetSchema, independentPageKey } from '@omne-harness/settings'
 import type { SettingsPage, SettingsPageKey } from '@omne-harness/settings'
 import {
-  independentPageKey,
   SettingsProjectionBindingSchema,
   settingsStandaloneProjectionFact,
   SETTINGS_PAGE_BYTES,
@@ -52,7 +51,7 @@ function capturePage(port: ParticipantPort, binding: Binding) {
     .map(record => ({ record, key: keyText(keyOf(record)) }))
     .toSorted((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
   const after = page.after === null ? '' : keyText(page.after)
-  const left = kept.filter(({ key }) => key > after)
+  const left = kept.filter(({ key }) => key > after || (page.inclusive && key === after))
   let bytes = 0
   const fits = left.slice(0, page.limit).findIndex(({ record }, at) => {
     bytes += Buffer.byteLength(canonical(record))

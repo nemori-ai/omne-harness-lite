@@ -1,4 +1,11 @@
 import type { TenantSettingsPort } from '@omne-harness/assets-access'
+import {
+  compareRows,
+  readRowCursor,
+  rowCursorOf,
+  type SettingsRange,
+  type SettingsRowKey,
+} from '@omne-harness/settings'
 import type { CatalogReading } from '../governance/catalog-reading.ts'
 import type { SecretItemInput, SecretSettings, SecretView } from '../settings/ports.ts'
 
@@ -13,7 +20,7 @@ type CatalogSettings = Omit<TenantSettingsPort, 'list'> &
     list(
       input: Parameters<TenantSettingsPort['list']>[0],
       reading?: CatalogReading,
-    ): ReturnType<TenantSettingsPort['list']>
+    ): Promise<ListAnswer & Readonly<{ captured?: SettingsRange }>>
   }>
 
 type Port = TenantSettingsPort
@@ -25,26 +32,15 @@ type ItemInput = Parameters<Port['describe']>[0]
 
 const SECRET_REVISION = '0'
 const LIST_LIMIT = 100
-const POSITION = /^(0|[1-9][0-9]{0,8})$/
+const NOTHING: Listed & Readonly<{ captured?: SettingsRange }> = Object.freeze({
+  kind: 'listed',
+  items: [],
+  next: null,
+  completeness: 'complete',
+})
 const UNAVAILABLE = Object.freeze({ kind: 'unavailable' } as const)
 const CONFLICT = Object.freeze({ kind: 'conflict' } as const)
 const INVALID = Object.freeze({ kind: 'invalid' } as const)
-
-type Cursor =
-  | Readonly<{ segment: 'secret'; at: number }>
-  | Readonly<{ segment: 'catalog'; after: string | null }>
-
-function cursorOf(after: string | null, secrets: number): Cursor | undefined {
-  if (after === null) return { segment: 'secret', at: 0 }
-  if (after.startsWith('c:')) {
-    const rest = after.slice(2)
-    return { segment: 'catalog', after: rest === '' ? null : rest }
-  }
-  if (!after.startsWith('s:')) return undefined
-  const text = after.slice(2)
-  const at = POSITION.test(text) ? Number(text) : -1
-  return at >= 0 && at < secrets ? { segment: 'secret', at } : undefined
-}
 
 function limitOf(limit: number): number {
   return Math.min(Math.max(Math.trunc(limit) || 1, 1), LIST_LIMIT)
@@ -64,110 +60,32 @@ function assetOf(owner: ItemInput['owner']): AssetQuery | undefined {
 }
 
 type Row = Listed['items'][number]
-type CatalogPart = Readonly<{
-  after: string | null
-  room: number
-  reading: CatalogReading | undefined
-}>
-
-function keyOf({ owner, item }: Pick<Row, 'owner' | 'item'>): string {
-  return owner.kind === 'asset' ? JSON.stringify([owner.category, owner.name, item]) : ''
-}
-
 function recognised(answer: Awaited<ReturnType<Port['describe']>>): WriteOutcome {
   if (answer.kind === 'described') return INVALID
   return answer
 }
 
-async function secretsIn(
-  sources: Pick<SettingsSources, 'secrets'>,
-  input: ListInput,
-  reading: CatalogReading | undefined,
-) {
-  const { principal, tenant, scope } = input
-  if (scope.kind === 'independent') return { kind: 'listed' as const, items: [] }
-  const secretFace = sources.secrets()
-  if (secretFace === undefined) return UNAVAILABLE
-  const { asset } = scope
-  return secretFace.list({
-    principal,
-    tenant,
-    ...(asset === undefined ? {} : { asset }),
-    reading,
-  })
-}
-
 export function unifySettings(sources: SettingsSources): TenantSettingsPort {
-  // The catalog declares a secret item without its facts: they come from the secret face, once per item.
-  async function withSecretFacts(
-    input: ListInput,
-    rows: readonly Row[],
-    held: ReadonlySet<string>,
-  ): Promise<Row[]> {
-    const face = sources.secrets()
-    const out: Row[] = []
-    for (const row of rows) {
-      const asset = row.kind === 'secret' ? assetOf(row.owner) : undefined
-      if (asset === undefined || face === undefined) out.push(row)
-      else if (!held.has(keyOf(row))) {
-        const { principal, tenant } = input
-        const described = await face.describe({ principal, tenant, asset, item: row.item })
-        out.push(described.kind === 'described' ? described.item : row)
-      }
-    }
-    return out
-  }
-
-  async function catalogPage(
-    input: ListInput,
-    page: readonly SecretView[],
-    held: ReadonlySet<string>,
-    { after, room, reading }: CatalogPart,
-  ): Promise<ListAnswer> {
-    const secrets = held.size
-    const catalog = sources.catalog()
-    const asset = input.scope.kind === 'asset' ? input.scope.asset : undefined
-    const listed =
-      catalog === undefined
-        ? UNAVAILABLE
-        : await catalog.list(
-            {
-              principal: input.principal,
-              tenant: input.tenant,
-              scope: input.scope,
-              after,
-              limit: room,
-            },
-            reading,
-          )
-    if (listed.kind === 'listed')
-      return {
-        kind: 'listed',
-        items: [...page, ...(await withSecretFacts(input, listed.items, held))],
-        next: listed.next === null ? null : `c:${listed.next}`,
-        completeness: listed.completeness,
-      }
-    if (listed.kind !== 'not-visible' || asset === undefined) return listed
-    if (secrets === 0) return listed
-    return { kind: 'listed', items: page, next: null, completeness: 'complete' }
-  }
-
+  /** One capture serves the settings of a page and its secrets, and each secret stands with its asset. */
   async function list(input: ListInput): Promise<ListAnswer> {
+    const { principal, tenant, scope } = input
     const reading = sources.reading()
-    const secrets = await secretsIn(sources, input, reading)
-    if (secrets.kind !== 'listed') return secrets
-    const cursor = cursorOf(input.after, secrets.items.length)
-    if (cursor === undefined) return UNAVAILABLE
-    const limit = limitOf(input.limit)
-    const count = secrets.items.length
-    const held = new Set(secrets.items.map(keyOf))
-    if (cursor.segment === 'catalog')
-      return catalogPage(input, [], held, { after: cursor.after, room: limit, reading })
-    const page = secrets.items.slice(cursor.at, cursor.at + limit)
-    const end = cursor.at + page.length
-    if (end < count) return secretPage(page, `s:${String(end)}`)
-    if (page.length === limit) return secretPage(page, 'c:')
-    return catalogPage(input, page, held, { after: null, room: limit - page.length, reading })
+    const listed = (await sources.catalog()?.list(input, reading)) ?? UNAVAILABLE
+    if (scope.kind === 'independent') return listed
+    const { asset } = scope
+    const isUnseen = listed.kind === 'not-visible' && asset !== undefined
+    if (listed.kind !== 'listed' && !isUnseen) return listed
+    const { captured, ...answer } = listed.kind === 'listed' ? listed : NOTHING
+    const secrets = await sources.secrets()?.list({
+      principal,
+      tenant,
+      ...(asset === undefined ? {} : { asset }),
+      ...(captured === undefined ? {} : { range: captured }),
+      reading,
+    })
+    if (secrets?.kind !== 'listed') return secrets ?? UNAVAILABLE
+    if (isUnseen && secrets.items.length === 0) return { kind: 'not-visible' }
+    return { ...answer, ...together(input, answer, secrets.items) }
   }
 
   async function describe(input: ItemInput) {
@@ -238,6 +156,38 @@ export function unifySettings(sources: SettingsSources): TenantSettingsPort {
   return Object.freeze({ list, describe, set, clear } satisfies TenantSettingsPort)
 }
 
-function secretPage(items: readonly SecretView[], next: string): Listed {
-  return { kind: 'listed', items, next, completeness: 'complete' }
+const placeOf = ({ owner, item }: Pick<Row, 'owner' | 'item'>): SettingsRowKey => ({
+  target:
+    owner.kind === 'asset' ? [owner.category, owner.name] : [owner.providerId, owner.definitionId],
+  item,
+})
+
+const isSame = (a: Row, b: Row) => compareRows(placeOf(a), placeOf(b)) === 0
+
+/** The rows of a page with what is known of its secrets, and with the secrets of what the release brings and the tenant does not hold. */
+function together(
+  { after, limit }: ListInput,
+  listed: Pick<Listed, 'items' | 'next'>,
+  secrets: readonly SecretView[],
+): Pick<Listed, 'items' | 'next'> {
+  const from = after === null ? undefined : readRowCursor(after)
+  const to = listed.next === null ? undefined : readRowCursor(listed.next)
+  const items: Row[] = listed.items.map(row =>
+    row.kind === 'secret' ? (secrets.find(view => isSame(view, row)) ?? row) : row,
+  )
+  items.push(
+    ...secrets.filter(view => {
+      const at = placeOf(view)
+      return (
+        !listed.items.some(row => isSame(row, view)) &&
+        (from === undefined || compareRows(at, from) > 0) &&
+        (to === undefined || compareRows(at, to) <= 0)
+      )
+    }),
+  )
+  items.sort((a, b) => compareRows(placeOf(a), placeOf(b)))
+  const most = limitOf(limit)
+  if (items.length <= most) return { items, next: listed.next }
+  const page = items.slice(0, most)
+  return { items: page, next: rowCursorOf(placeOf(page.at(-1)!)) }
 }

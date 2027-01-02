@@ -1,7 +1,7 @@
+import { independentPageKey } from '@omne-harness/settings'
 import type { SettingsPage, SettingsPageKey } from '@omne-harness/settings'
 import type { ParticipantPort } from '@omne-harness/sql-contract/worker'
 import {
-  independentPageKey,
   SettingsOwnerProjectionSchema,
   settingsAssetsProjectionFact,
   settingsStandaloneProjectionFact,

@@ -971,7 +971,7 @@ describe('list and describe', () => {
     })
     if (first.kind !== 'listed') throw new Error(JSON.stringify(first))
     expect(first.items.map(value => value.item)).toEqual(['apiKey', 'invoke'])
-    expect(first.next).toBe('2')
+    expect(first.next).toEqual(expect.any(String))
     const second = await w.face.list({
       principal: LOGIN_A,
       tenant: tenantA,
@@ -1284,19 +1284,6 @@ describe('the numbers the face accepts are whole strings', () => {
     ).toEqual({
       kind: 'unavailable',
     })
-  })
-
-  it('a cursor of nine digits is a cursor', async () => {
-    const w = world()
-    expect(
-      await w.face.list({
-        principal: LOGIN_A,
-        tenant: tenantA,
-        scope: ASSETS,
-        after: '999999999',
-        limit: 1,
-      }),
-    ).toMatchObject({ kind: 'listed', items: [], next: null })
   })
 })
 
@@ -1856,13 +1843,13 @@ describe('the page size of a list', () => {
   it.each([0, -3, Number.NaN])('a limit of %s answers one item', async limit => {
     const listed = await page(world(), limit)
     expect(listed.items.map(value => value.item)).toEqual(['apiKey'])
-    expect(listed.next).toBe('1')
+    expect(listed.next).not.toBeNull()
   })
 
   it('a limit with a fraction counts whole items', async () => {
     const listed = await page(world(), 2.9)
     expect(listed.items).toHaveLength(2)
-    expect(listed.next).toBe('2')
+    expect(listed.next).not.toBeNull()
   })
 
   it('a limit that reaches the end leaves no next', async () => {
@@ -1876,15 +1863,10 @@ describe('the page size of a list', () => {
     w.flags.copies = 40
     const first = await page(w, 100000)
     expect(first.items).toHaveLength(100)
-    expect(first.next).toBe('100')
+    expect(first.next).not.toBeNull()
     const rest = await page(w, 100000, first.next)
     expect(rest.items).toHaveLength(23)
     expect(rest.next).toBeNull()
-  })
-
-  it('the cursor 0 is the first page', async () => {
-    const w = world()
-    expect((await page(w, 2, '0')).items.map(value => value.item)).toEqual(['apiKey', 'invoke'])
   })
 })
 
@@ -1903,7 +1885,7 @@ describe('the numbers the face accepts are whole strings, more shapes', () => {
     },
   )
 
-  it.each(['', '+1', '1.5', '1e3', '٣', '\t1', '0\r'])(
+  it.each(['', '0', '100', '[]', '[["tool"],"a"]', '[["tool","Shell"]]', '{"at":1}'])(
     'page cursor %j: unavailable',
     async after => {
       const w = world()

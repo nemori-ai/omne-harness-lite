@@ -51,6 +51,7 @@ export type SettingsPageRequest = Readonly<{
   kind: SettingsTarget['kind']
   categories?: readonly string[]
   after: SettingsPageKey | null
+  inclusive?: true
   limit: number
 }>
 export type SettingsViewRequest = Readonly<{

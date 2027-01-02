@@ -93,7 +93,7 @@ function heldAfter(
   domain: SettingsProjectionBinding['domain'],
   categories: readonly string[] | undefined,
   excluded: readonly string[],
-  after: string,
+  { after, inclusive }: Readonly<{ after: string; inclusive: boolean }>,
 ) {
   const rangeOf = (category: string) => {
     const prefix = `[${canonical(category)},`
@@ -108,7 +108,7 @@ function heldAfter(
     .join('')
   return port
     .execute(
-      `SELECT record FROM al_holdings WHERE scope_key = ? AND state = 'held' AND capability_key > ?${only}${outside} ORDER BY capability_key LIMIT ?`,
+      `SELECT record FROM al_holdings WHERE scope_key = ? AND state = 'held' AND capability_key ${inclusive ? '>=' : '>'} ?${only}${outside} ORDER BY capability_key LIMIT ?`,
       [
         canonical(domain),
         after,
@@ -137,8 +137,11 @@ function pagedTargets(
   let bytes = 0
   const upTo = (next: SettingsPageKey | null) => ({ targets, page: { next, extent } })
   for (let scanned = 0; scanned < SCAN_MAX; scanned += SCAN_AT_ONCE) {
-    const after = last === null ? '' : canonical(last)
-    const rows = heldAfter(port, binding.domain, page.categories, excluded, after)
+    const from = {
+      after: last === null ? '' : canonical(last),
+      inclusive: scanned === 0 && page.inclusive === true,
+    }
+    const rows = heldAfter(port, binding.domain, page.categories, excluded, from)
     for (const holding of rows) {
       if (targets.length === page.limit) return upTo(last)
       const declaration = selectedVersion(port, holding)?.version.declaration

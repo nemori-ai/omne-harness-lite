@@ -133,6 +133,77 @@ describe('the secrets of one asset read that asset alone', () => {
     expect(w.asked).toEqual(['declared', 'rows ["category"]'])
   })
 
+  it('a page of the list reads that page for its keys too, and asks for no category whole', async () => {
+    const w = settingsWorld([declaredAs(ENDPOINT), declaredAs(SEARCH)])
+    const page = { kind: 'asset', after: null, limit: 100 } as const
+    expect(await w.ports.custodyOf!(TENANT, undefined, undefined, page)).toBeDefined()
+    expect(w.asked).toEqual(['declared', 'rows ["page"]'])
+  })
+
+  it.each([
+    ['the first page', null, ['search', 'b'], ['a', 'b']],
+    ['the page after it', ['search', 'b'], ['search', 'c'], ['c']],
+    ['a page that begins with its last target', ['search', 'c'], null, ['c', 'd'], true],
+    ['the last page', ['search', 'c'], null, ['d']],
+  ] as const)(
+    'what the release brings and nobody holds is on %s alone where it belongs',
+    async (_, after, next, expected, inclusive?: true) => {
+      const registry = createSettingsRegistry({ capacity: 8 })
+      const refs = ['a', 'b', 'c', 'd'].map(name => declaredAs({ category: 'search', name }).ref)
+      const asked: unknown[] = []
+      const items = tenantSecretItems({
+        release: {
+          snapshot: () => registry.snapshot(),
+          holdings: query => refs.filter(({ asset }) => query === undefined || asset === query),
+        },
+        custody: {
+          ...CUSTODY,
+          describe: () => ({ kind: 'unbound' }),
+        } as unknown as SecretCustodyManagement,
+        declared: async (_tenant, _reading, page) => {
+          asked.push(page)
+          return []
+        },
+        declaredAsset: async () => undefined,
+      })
+      for (const { asset, holding } of refs)
+        registry.registerContribution({
+          ...holding,
+          version: '1',
+          groups: [{ id: 'g', parentId: null, title: 'G', description: 'Group', order: 0 }],
+          items: [
+            {
+              id: 'apiKey',
+              groupId: 'g',
+              category: 'preference',
+              presentation: {
+                title: asset.name,
+                description: 'The key',
+                impact: 'Used on the next read',
+                clear: 'No key',
+                adoption: 'next-read',
+              },
+              valueSchema: { type: 'string' },
+              default: { kind: 'absent' },
+              merge: 'override',
+              sensitivity: 'secret',
+            },
+          ],
+        })
+      const page = {
+        kind: 'asset' as const,
+        after,
+        ...(inclusive && { inclusive: true as const }),
+        limit: 100,
+      }
+      const read = await items(TENANT, undefined, undefined, { page, next })
+      if (read === 'unavailable') throw new Error(read)
+      const views = read.items({ scope: { layer: 'tenant', tenant: TENANT } })
+      expect(typeof views === 'string' ? views : views.map(({ title }) => title)).toEqual(expected)
+      expect(asked).toEqual([page])
+    },
+  )
+
   it('a key bound to settings that are not settled cannot be told, and the others are told of as they are', async () => {
     const other = { category: 'web-search', name: 'Other' }
     const target = (asset: typeof SEARCH, kind: 'ordinary' | 'unsettled') => ({

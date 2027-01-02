@@ -6,16 +6,20 @@ import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/iden
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   createTenantSettings,
+  everyPage,
   type AssetTarget,
   type SettingsChange,
   type WriteOutcome,
   type SettingView,
+  type SettingsPageRequest,
+  type PageRead,
   type TenantSettings,
+  type TenantSettingsFace,
   type TenantSettingsAssetRef,
 } from '@omne-harness/settings'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import type { CategoryGateTemplate } from '../../entry/category-gates.ts'
-import { type PermissionDeclaration } from '../../entry/permission-declarations.ts'
+import type { PermissionDeclaration } from '../../entry/permission-declarations.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import { searchConfigurationSelectionSchema } from '../web-search/category.ts'
 import type { DeclaredAsset } from '../settings/tenant-secrets.ts'
@@ -28,11 +32,11 @@ import { setValuesIn, type SetValues } from './tenant-settings-write.ts'
 import { createTenantSettingsPermissions } from './tenant-settings-permissions.ts'
 import { createSettingsRevisions, type SettingsRevisions } from './settings-revisions.ts'
 
-type Face = TenantSettings<unknown>
+type Face = TenantSettingsFace<unknown>
 export type SettingsChanges = (tenantRef: string, listener: () => void) => () => void
 
 /** @owner apps/harness-server/src/rows/governance */
-export abstract class TenantSettingsService extends Service implements Face {
+export abstract class TenantSettingsService extends Service implements TenantSettings<unknown> {
   static readonly provide = 'tenantSettings'
   constructor(ctx: Context) {
     super(ctx, TenantSettingsService.provide)
@@ -326,6 +330,7 @@ export type AssetSettingsQuery =
   | Readonly<{ tenant: TenantId; category: string }>
   | Readonly<{ tenant: TenantId; asset: TenantSettingsAssetRef }>
   | Readonly<{ tenant: TenantId; independent: true }>
+  | Readonly<{ tenant: TenantId; page: SettingsPageRequest }>
 
 export type SettledView = Exclude<SettingView, { kind: 'unsettled' }>
 const isSettled = (view: SettingView): view is SettledView => view.kind !== 'unsettled'
@@ -349,6 +354,7 @@ export abstract class TenantAssetSettingsService extends Service {
   abstract readonly declared: (
     tenant: TenantId,
     reading?: CatalogReading,
+    page?: SettingsPageRequest,
   ) => Promise<readonly DeclaredAsset[] | 'unknown'>
   abstract readonly valuesOf: HoldingValues
   abstract readonly declaredHolding: DeclaredHolding
@@ -439,22 +445,37 @@ export function holdingValuesOf({
 
 function declaredOf(options: TenantSettingsServiceOptions): TenantAssetSettingsService['declared'] {
   const catalog = catalogOf(options)
-  return async (tenant, reading = catalog) => {
+  async function declaredOn(
+    reading: CatalogReading,
+    tenant: TenantId,
+    page: SettingsPageRequest,
+  ): Promise<PageRead<DeclaredAsset> | undefined> {
+    const basis = await reading.read(tenant, {
+      deploymentRef: options.scope.deploymentId,
+      mode: 'management',
+      targets: [],
+      selectionRef: null,
+      page,
+    })
+    if ('kind' in basis || basis.completeness !== 'complete') return undefined
+    const items: DeclaredAsset[] = []
+    for (const { target, asset, definition } of basis.views) {
+      if (target.kind !== 'asset') continue
+      if (asset === undefined) return undefined
+      items.push(declaredAs(asset, target, definition))
+    }
+    const { next = null, extent } = basis.page ?? {}
+    return { items, next, extent, completeness: 'complete' }
+  }
+  return async (tenant, reading = catalog, page) => {
     try {
-      const basis = await reading.read(tenant, {
-        deploymentRef: options.scope.deploymentId,
-        mode: 'management',
-        targets: [],
-        selectionRef: null,
-      })
-      if ('kind' in basis || basis.completeness !== 'complete') return 'unknown'
-      const found: DeclaredAsset[] = []
-      for (const { target, asset, definition } of basis.views) {
-        if (target.kind !== 'asset') continue
-        if (asset === undefined) return 'unknown'
-        found.push(declaredAs(asset, target, definition))
-      }
-      return found
+      const read =
+        page === undefined
+          ? await everyPage(after =>
+              declaredOn(reading, tenant, { kind: 'asset', after, limit: PAGE_TARGETS }),
+            )
+          : await declaredOn(reading, tenant, page)
+      return read?.items ?? 'unknown'
     } catch {
       return 'unknown'
     }
@@ -462,7 +483,19 @@ function declaredOf(options: TenantSettingsServiceOptions): TenantAssetSettingsS
 }
 export const tenantAssetSettingsKey = TenantAssetSettingsService.provide
 
-const ITEMS_PAGE = 100
+const PAGE_TARGETS = 100
+
+async function rowsOfOne(list: (after: string | null) => ReturnType<Face['list']>) {
+  const found: SettingView[] = []
+  let after: string | null = null
+  do {
+    const page = await list(after)
+    if (page.kind !== 'listed' || page.completeness !== 'complete') return 'unknown'
+    found.push(...page.items)
+    after = page.next
+  } while (after !== null)
+  return found
+}
 
 class TenantAssetSettingsImpl extends TenantAssetSettingsService {
   readonly items: TenantAssetSettingsService['items']
@@ -485,27 +518,28 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
     this.rows = async (query, reading) => {
       const { tenant } = query
       const face = faceOver(reading)
-      const scope =
-        'category' in query
-          ? { kind: 'asset' as const, category: query.category }
-          : 'asset' in query
-            ? { kind: 'asset' as const, asset: query.asset }
-            : { kind: 'independent' as const }
-      const found: SettingView[] = []
-      let after: string | null = null
-      do {
-        const page = await face.list({
+      const rowsOn = async (page: SettingsPageRequest, withoutPermissions?: true) => {
+        const read = await face.page({
           principal: null,
           tenant,
-          scope,
-          after,
-          limit: ITEMS_PAGE,
+          page,
+          ...(withoutPermissions && { withoutPermissions }),
         })
-        if (page.kind !== 'listed' || page.completeness !== 'complete') return 'unknown'
-        found.push(...page.items)
-        after = page.next
-      } while (after !== null)
-      return found
+        return read.kind === 'page' && read.completeness === 'complete' ? read : undefined
+      }
+      if ('page' in query) return (await rowsOn(query.page, true))?.items ?? 'unknown'
+      if ('asset' in query) {
+        const scope = { kind: 'asset' as const, asset: query.asset }
+        return rowsOfOne(after =>
+          face.list({ principal: null, tenant, scope, after, limit: PAGE_TARGETS }),
+        )
+      }
+      const scope =
+        'category' in query
+          ? { kind: 'asset' as const, categories: [query.category] }
+          : { kind: 'independent' as const }
+      const whole = await everyPage(after => rowsOn({ ...scope, after, limit: PAGE_TARGETS }))
+      return whole?.items ?? 'unknown'
     }
     this.items = async (query, reading) => {
       const rows = await this.rows(query, reading)

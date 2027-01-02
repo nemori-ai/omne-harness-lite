@@ -6,8 +6,6 @@ import {
   SettingsReferenceSchema,
   SettingsTargetSchema,
   SettingsSourceLayoutSchema,
-  type SettingsPageKey,
-  type SettingsTarget,
 } from '@omne-harness/settings'
 import { domainSchema } from './schema.ts'
 
@@ -28,14 +26,6 @@ export const SettingsPageKeySchema = z.tuple(
   [SettingsIdSchema, SettingsIdSchema],
   SettingsReferenceSchema,
 )
-/** Where an independent target stands among its kind: two holdings may each bring one of the same name. */
-export const independentPageKey = (
-  target: Extract<SettingsTarget, { kind: 'independent' }>,
-): SettingsPageKey => [
-  target.providerId,
-  target.definitionId,
-  ...(target.holdingRef === undefined ? [] : [target.holdingRef]),
-]
 export const SettingsPageSchema = z.strictObject({
   next: SettingsPageKeySchema.nullable(),
   extent: z.string().max(256),
@@ -55,6 +45,7 @@ export const SettingsProjectionBindingSchema = z.strictObject({
           kind: z.enum(['asset', 'independent']),
           categories: z.array(SettingsIdSchema).min(1).max(64).exactOptional(),
           after: SettingsPageKeySchema.nullable(),
+          inclusive: z.literal(true).exactOptional(),
           limit: z.number().int().min(1).max(MAX_SETTINGS_PAGE),
         })
         .exactOptional(),

@@ -1,4 +1,10 @@
 import type { TenantSettingsPort } from '@omne-harness/assets-access'
+import {
+  compareRows,
+  readRowCursor,
+  rowCursorOf,
+  type SettingsRowKey,
+} from '@omne-harness/settings'
 import { describe, expect, it } from 'vitest'
 import { unifySettings } from '../../../src/rows/assets-access/settings.ts'
 import type { SecretSettings, SecretView, SettingView } from '../../../src/rows/settings/ports.ts'
@@ -61,6 +67,12 @@ function ordinary(item: string, owner: Owner = SHELL): SettingView {
   }
 }
 
+const placeOf = ({ owner, item }: SettingView): SettingsRowKey => ({
+  target:
+    owner.kind === 'asset' ? [owner.category, owner.name] : [owner.providerId, owner.definitionId],
+  item,
+})
+
 type Refused = Readonly<{ kind: 'denied' | 'unavailable' | 'conflict' | 'not-visible' }>
 type Calls = string[]
 
@@ -115,7 +127,8 @@ function catalogFace(
     list: async input => {
       calls.push(`catalog.list:${String(input.after)}:${String(input.limit)}`)
       if (refuse !== null) return refuse
-      if (input.after !== null && !/^\d+$/.test(input.after)) return { kind: 'unavailable' }
+      const from = input.after === null ? null : readRowCursor(input.after)
+      if (from === undefined) return { kind: 'unavailable' }
       const { scope } = input
       const asset = scope.kind === 'asset' ? scope.asset : undefined
       const selected = items.filter(
@@ -124,11 +137,14 @@ function catalogFace(
           (asset === undefined || sameOwner(view.owner, { kind: 'asset', ...asset })),
       )
       if (asset !== undefined && selected.length === 0) return { kind: 'not-visible' }
-      const offset = input.after === null ? 0 : Number(input.after)
+      const left = selected
+        .filter(view => from === null || compareRows(placeOf(view), from) > 0)
+        .toSorted((a, b) => compareRows(placeOf(a), placeOf(b)))
+      const page = left.slice(0, Math.min(Math.max(input.limit, 1), 100))
       return {
         kind: 'listed',
-        items: selected.slice(offset, offset + input.limit),
-        next: offset + input.limit < selected.length ? String(offset + input.limit) : null,
+        items: page,
+        next: page.length < left.length ? rowCursorOf(placeOf(page.at(-1)!)) : null,
         completeness: 'complete',
       }
     },
@@ -339,47 +355,33 @@ describe('the unified settings port: a source that is not there', () => {
 describe('the unified settings port: list pages', () => {
   const three = [secret('s.a'), secret('s.b'), secret('s.c')]
   const catalog = [ordinary('c.a'), ordinary('c.b'), ordinary('c.c')]
+  const all = ['c.a', 'c.b', 'c.c', 's.a', 's.b', 's.c']
 
-  it('fewer secret items than a page: the rest of the page comes from the catalog', async () => {
-    const p = port({ secrets: three, catalog })
-    const first = await p.port.list(listOf(null, 5))
-    expect(names(first)).toEqual(['s.a', 's.b', 's.c', 'c.a', 'c.b'])
-    expect(first).toMatchObject({ next: 'c:2', completeness: 'complete' })
-    expect(p.calls).toEqual(['secret.list', 'catalog.list:null:2'])
-    const second = await p.port.list(listOf('c:2', 5))
-    expect(names(second)).toEqual(['c.c'])
-    expect(second).toMatchObject({ next: null, completeness: 'complete' })
-  })
-
-  it('exactly a page of secret items: the next page starts the catalog segment', async () => {
-    const p = port({ secrets: three, catalog })
-    const first = await p.port.list(listOf(null, 3))
-    expect(names(first)).toEqual(['s.a', 's.b', 's.c'])
-    expect(first).toMatchObject({ next: 'c:', completeness: 'complete' })
-    expect(p.calls).toEqual(['secret.list'])
-    const second = await p.port.list(listOf('c:', 3))
-    expect(names(second)).toEqual(['c.a', 'c.b', 'c.c'])
-    expect(second).toMatchObject({ next: null })
-  })
-
-  it('more secret items than a page: the pages walk the secret segment, then the catalog', async () => {
-    const p = port({ secrets: three, catalog })
-    const first = await p.port.list(listOf(null, 2))
-    expect(names(first)).toEqual(['s.a', 's.b'])
-    expect(first).toMatchObject({ next: 's:2', completeness: 'complete' })
-    const second = await p.port.list(listOf('s:2', 2))
-    expect(names(second)).toEqual(['s.c', 'c.a'])
-    expect(second).toMatchObject({ next: 'c:1', completeness: 'complete' })
-    const third = await p.port.list(listOf('c:1', 2))
-    expect(names(third)).toEqual(['c.b', 'c.c'])
-    expect(third).toMatchObject({ next: null })
-  })
+  it.each([1, 2, 3, 4, 5, 6, 100])(
+    'pages of %i: each row once and in the order of its asset, the secrets of an asset nobody holds among them',
+    async limit => {
+      const p = port({ secrets: three, catalog })
+      const rows: string[] = []
+      let after: string | null = null
+      do {
+        const page: Awaited<ReturnType<TenantSettingsPort['list']>> = await p.port.list(
+          listOf(after, limit),
+        )
+        if (page.kind !== 'listed') throw new Error(page.kind)
+        expect(page.items.length).toBeLessThanOrEqual(limit)
+        expect(page.completeness).toBe('complete')
+        rows.push(...page.items.map(view => view.item))
+        after = page.next
+      } while (after !== null)
+      expect(rows).toEqual(all)
+    },
+  )
 
   it('a cursor it does not recognise answers what the catalog answers for a bad cursor', async () => {
     const p = port({ secrets: three, catalog })
-    for (const after of ['5', 'x:1', 's:', 's:01', 's:3', 's:-1'])
+    for (const after of ['5', 'c:', 's:2', '[]'])
       expect(await p.port.list(listOf(after, 2))).toEqual({ kind: 'unavailable' })
-    expect(p.calls.filter(call => call.startsWith('catalog'))).toEqual([])
+    expect(p.calls).not.toContain('secret.list')
   })
 
   it('a catalog that cannot be read makes the whole list unavailable, not a page of secret items', async () => {
@@ -393,11 +395,10 @@ describe('the unified settings port: list pages', () => {
       ).toEqual({ kind })
   })
 
-  it('a secret face that refuses answers its refusal as it is, without the catalog', async () => {
+  it('a secret face that refuses answers its refusal as it is, and no page without its secrets', async () => {
     for (const kind of ['denied', 'unavailable'] as const) {
       const p = port({ secrets: three, catalog, secretRefuse: { list: { kind } } })
       expect(await p.port.list(listOf(null, 10))).toEqual({ kind })
-      expect(p.calls).toEqual(['secret.list'])
     }
   })
 
@@ -416,7 +417,7 @@ describe('the unified settings port: list pages', () => {
     })
   })
 
-  it('with an asset filter: the catalog items of that asset follow its secret items', async () => {
+  it('with an asset filter: its settings and its secrets come together', async () => {
     const p = port({ secrets: three, catalog: [...catalog, ordinary('w.a', WEB)] })
     const listed = await p.port.list(listOf(null, 10, { name: 'Exa' }))
     expect(names(listed)).toEqual(['s.a', 's.b', 's.c', 'w.a'])
@@ -425,14 +426,14 @@ describe('the unified settings port: list pages', () => {
 
   it('a limit below one or above the catalog budget is held to the same bounds as the catalog', async () => {
     const p = port({ secrets: three, catalog })
-    expect(names(await p.port.list(listOf(null, 0)))).toEqual(['s.a'])
+    expect(names(await p.port.list(listOf(null, 0)))).toEqual(['c.a'])
     const many = Array.from({ length: 120 }, (_, index) =>
       secret(`s.${String(index).padStart(3, '0')}`),
     )
     const q = port({ secrets: many, catalog })
     const page = await q.port.list(listOf(null, 1000))
     expect(names(page)).toHaveLength(100)
-    expect(page).toMatchObject({ next: 's:100' })
+    expect(page.kind === 'listed' && page.next).toEqual(expect.any(String))
   })
 })
 
@@ -446,17 +447,10 @@ describe('the unified settings port: a secret item the catalog declares', () => 
     editable: { kind: 'no', reason: 'not-a-source' },
   }
 
-  it('a list of the whole category: the row carries what the secret face describes, read once for that item', async () => {
+  it('a list of the whole category: the row carries what the secret face describes, read once for the page', async () => {
     const calls: Calls = []
-    const face: SecretSettings = {
-      ...secretFace([facts], calls),
-      list: async () => {
-        calls.push('secret.list')
-        return { kind: 'listed', items: [] }
-      },
-    }
     const unified = unifySettings({
-      secrets: () => face,
+      secrets: () => secretFace([facts], calls),
       catalog: () => catalogFace([declared, ordinary('target', KEYED)], calls),
       reading: () => undefined,
     })
@@ -464,7 +458,7 @@ describe('the unified settings port: a secret item the catalog declares', () => 
       kind: 'listed',
       items: [facts, ordinary('target', KEYED)],
     })
-    expect(calls).toEqual(['secret.list', 'catalog.list:null:10', 'secret.describe'])
+    expect(calls).toEqual(['catalog.list:null:10', 'secret.list'])
   })
 
   it('a list of one asset: a secret item the secret face already listed is not listed again', async () => {
@@ -501,15 +495,14 @@ describe('the unified settings port: one list reads the catalog through one read
   })
 
   it.each([
-    ['a page that reaches the catalog', null, 10, 2],
-    ['a page of secrets alone', null, 1, 1],
-    ['a later page', 'c:', 10, 2],
-  ] as const)('%s', async (_name, after, limit, faces) => {
+    ['the first page', null, 10],
+    ['a later page', rowCursorOf({ target: ['tool', 'Shell'], item: null }), 10],
+  ] as const)('%s', async (_name, after, limit) => {
     given.length = 0
     opened = 0
     expect(await unified.list(listOf(after, limit))).toMatchObject({ kind: 'listed' })
     expect(opened).toBe(1)
-    expect(given).toEqual(Array.from({ length: faces }, () => reading))
+    expect(given).toEqual([reading, reading])
   })
 })
 
