@@ -926,6 +926,44 @@ describe('what the scope has no items for', () => {
   })
 })
 
+describe('who waits to be told of a place', () => {
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, at) => held(`n${String(at).padStart(3, '0')}`))
+
+  it.each([
+    [85, 34, false],
+    [87, 34, true],
+    [3, 119, true],
+    [3, 34, false],
+  ])(
+    'with %i of them beside %i tools waits for the reconciliation: %s',
+    async (count, tools, waits) => {
+      const w = world(scopeTools(tools))
+      w.hold(many(count))
+      await w.opened()
+      w.capabilities.changed()
+      const first = await Promise.race([
+        w.capabilities.placed().then(() => 'placed'),
+        w.capabilities.settled().then(() => 'settled'),
+      ])
+      expect(first).toBe(waits ? 'settled' : 'placed')
+    },
+  )
+
+  it('waits while one is refused, so that the next one is told the same', async () => {
+    const w = world()
+    w.roomFor(1)
+    w.hold(many(2))
+    await w.opened()
+    w.hold(many(3))
+    w.capabilities.changed()
+    await w.capabilities.placed()
+    expect(w.capabilities.refusalOf({ holdingRef: 'held-n002' })).toMatchObject({
+      reason: 'item-budget',
+    })
+  })
+})
+
 describe('an adoption that keeps failing', () => {
   const clocked = () => {
     let at = 0

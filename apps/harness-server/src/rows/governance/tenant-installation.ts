@@ -17,7 +17,7 @@ import type { PermissionDeclaration } from '../../entry/permission-declarations.
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import type { TenantUnitGate } from '../../unit-gate.ts'
 import { createCategoryCapabilities } from './category-capabilities.ts'
-import { MAX_SCOPE_LEASES } from './category-registration.ts'
+import { itemsOf, MAX_SCOPE_LEASES } from './category-registration.ts'
 import { governedCapture, governedTargets } from './governed-capture.ts'
 import { releaseToolTargets } from './tool-installation-assets.ts'
 import type { UnadoptedLimit } from './unadopted.ts'
@@ -251,6 +251,10 @@ const capabilitiesOf = (options: InstalledTenantOptions, organizationId: string)
     declare: options.declarePermission ?? (() => () => {}),
     heldAt: named => heldTarget(options, named),
     warn: options.warn,
+    toolItems: options.release.manifest.entries.reduce(
+      (sum, entry) => sum + itemsOf(entry.governance.declaration),
+      0,
+    ),
     titleOf: category => {
       const listed = options.categories.describe(category, options.scope.tenantRef)
       return listed !== undefined && 'display' in listed ? listed.display.title : category
@@ -399,7 +403,7 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
       ...assembly.settings,
       ...through,
       refusalOf: capabilities.refusalOf,
-      reconciled: capabilities.settled,
+      reconciled: capabilities.placed,
     },
     assets: holdingsOf(options),
     open: () => (opening ??= open()),

@@ -37,6 +37,7 @@ import {
 import {
   MAX_SCOPE_LEASES,
   fitting,
+  isNearlyFull,
   keyOf,
   registrationRefusals,
   registrations,
@@ -60,6 +61,7 @@ export type CategoryCapabilitiesOptions = RegistrationOptions &
     warn(message: string): void
     titleOf?(category: string): string
     unadopted?: UnadoptedLimit
+    toolItems?: number
     now?(): number
   }>
 
@@ -257,6 +259,8 @@ function declarationsIn(options: CategoryCapabilitiesOptions) {
   }
 }
 
+const capabilitiesIn = (leased: ReadonlyMap<string, Leased>) =>
+  [...leased.values()].map(({ capability }) => capability)
 const assetTargetsOf = (capabilities: readonly GovernedCategoryCapability[]) =>
   capabilities.flatMap(({ target }) => (target.kind === 'asset' ? [target] : []))
 
@@ -355,6 +359,10 @@ const sameHolding = (one: GovernedCategoryCapability, other: GovernedCategoryCap
   one.publication.reference.category === other.publication.reference.category &&
   one.publication.reference.name === other.publication.reference.name
 
+const toolsOf = ({ toolItems = 0 }: CategoryCapabilitiesOptions, opened: Opened | undefined) => ({
+  leases: opened?.tools.length ?? 0,
+  items: toolItems,
+})
 const failuresOf = ({ unadopted, now }: CategoryCapabilitiesOptions) =>
   endsInARow(unadopted ?? unadoptedSchema.parse({}), now ?? (() => monotonicClock.now()))
 type RoomOf = () => NonNullable<DeclarationRefusal['room']>
@@ -554,10 +562,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     definitions: definitionsOf(() => desired),
     owners: () => ownersOf(options, desired),
     /** The holdings a declaration of this scope is registered for, or is followed by a process that registers none. */
-    targets: (): readonly AssetTarget[] =>
-      assetTargetsOf(
-        following ? desired : [...leased.values()].map(({ capability }) => capability),
-      ),
+    targets: () => assetTargetsOf(following ? desired : capabilitiesIn(leased)),
     refused: () => refused,
     stateOf,
     refusalOf: (asked: HeldAsked) => {
@@ -577,6 +582,10 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     },
     changed: schedule,
     settled: () => running,
+    async placed(): Promise<void> {
+      if (refused.length > 0 || isNearlyFull([...leased.values()], toolsOf(options, opened)))
+        await running
+    },
     close() {
       closed = true
       retry.close()
