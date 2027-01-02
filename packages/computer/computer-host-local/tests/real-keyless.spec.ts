@@ -57,13 +57,32 @@ const CELLS: readonly Case[] = [
   ['others', /button "Next sheet".*?ref=(\S+)/u, { do: 'click', times: 1, held: [] }, 'gone', 0],
   ['of these', named('A1'), all('=1+1', 'leave'), 'cells', { '1.C3': 'tea', '2.A1': '=1+1' }],
   ['and no other', named('A2'), all('2', 'enter'), 'gone', 0],
+  // One that is left gives the keyboard to one beside the cells, of those that are there.
+  ...['a', 'b', 'c', 'd'].map(
+    text => ['another left', named('Name'), all(text, 'leave'), 'gone', 0] as const,
+  ),
   // Only what was written in was chosen, and the one that the key goes on to.
   [
     'nor chosen',
     named('A3'),
     all('3', 'enter'),
     'moves',
-    ['A1', 'C3', 'D3', 'B2', 'B3', 'B2', 'C2', 'A1', 'B1', 'A2', 'A3', 'A4'],
+    [
+      'A1',
+      'C3',
+      'D3',
+      'B2',
+      'B3',
+      'B2',
+      'C2',
+      'A1',
+      'B1',
+      'A2',
+      'A3',
+      ...Array<string>(4).fill('Heading'),
+      'A3',
+      'A4',
+    ],
   ],
 ]
 

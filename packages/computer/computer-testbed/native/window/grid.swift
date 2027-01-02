@@ -7,10 +7,16 @@ import AppKit
   let name: String
   let at: (row: Int, column: Int)
   unowned let grid: Grid
+  /// What it is a part of: the grid, or the band over it.
+  private let whole: NSView
   var held = ""
   init(_ row: Int, _ column: Int, _ grid: Grid) {
-    (at, self.grid) = ((row, column), grid)
+    (at, self.grid, whole) = ((row, column), grid, grid)
     name = "\("ABCDEFGHIJKLMNOPQRST".map(String.init)[column])\(row + 1)"
+    super.init()
+  }
+  init(heading grid: Grid) {
+    (at, self.grid, whole, name) = ((-1, 0), grid, grid.band, "Heading")
     super.init()
   }
   private func touched<T>(_ answer: T) -> T {
@@ -18,13 +24,13 @@ import AppKit
   }
   override func accessibilityRole() -> NSAccessibility.Role? { .textField }
   override func accessibilityLabel() -> String? { name }
-  override func accessibilityParent() -> Any? { touched(grid) }
+  override func accessibilityParent() -> Any? { touched(whole) }
   override func accessibilityFrame() -> NSRect {
-    let box = NSRect(x: Double(at.column) * 40, y: Double(at.row) * 18, width: 40, height: 18)
-    return grid.window?.convertToScreen(grid.convert(box, to: nil)) ?? .zero
+    let box = NSRect(x: Double(at.column) * 40, y: Double(max(at.row, 0)) * 18, width: 40, height: 18)
+    return whole.window?.convertToScreen(whole.convert(box, to: nil)) ?? .zero
   }
   override func accessibilityValue() -> Any? { held }
-  override func setAccessibilityValue(_: Any?) { _ = touched(()) }
+  override func setAccessibilityValue(_: Any?) { touched(()) }
   override func accessibilitySelectedTextRange() -> NSRange { touched(NSRange(location: NSNotFound, length: 0)) }
   override func setAccessibilitySelectedTextRange(_: NSRange) {}
   override func isAccessibilityFocused() -> Bool { grid.chosen === self && grid.window?.firstResponder === grid }
@@ -32,8 +38,18 @@ import AppKit
   override func isAccessibilityEnabled() -> Bool { true }
 }
 
+/// What of a sheet is beside its cells, and goes with them.
+final class Band: NSView {
+  fileprivate var heading: Cell?
+  override func isAccessibilityElement() -> Bool { true }
+  override func accessibilityRole() -> NSAccessibility.Role? { .group }
+  override func accessibilityChildren() -> [Any]? { heading.map { [$0] } }
+}
+
 final class Grid: NSView {
+  let band = Band(frame: NSRect(x: 320, y: 340, width: 120, height: 24))
   private var sheets: [[Cell]] = []
+  private var headings: [Cell] = []
   private var shown = 0
   fileprivate var chosen: Cell?
   private var writing: String?
@@ -46,11 +62,13 @@ final class Grid: NSView {
     // More than a look goes through, so that it forgets none of what an earlier one found.
     sheets = (0..<2).map { _ in (0..<20).flatMap { row in (0..<20).map { Cell(row, $0, self) } } }
     sheets[0][21].held = "1250"
+    headings = [Cell(heading: self), Cell(heading: self)]
+    band.heading = headings[0]
     choose(sheets[0][0])
   }
   required init?(coder _: NSCoder) { nil }
 
-  fileprivate func isShown(_ cell: Cell) -> Bool { sheets[shown].contains { $0 === cell } }
+  fileprivate func isShown(_ cell: Cell) -> Bool { cell === headings[shown] || sheets[shown].contains { $0 === cell } }
   fileprivate func choose(_ cell: Cell) {
     guard isShown(cell) else { return }
     settle()
@@ -66,6 +84,7 @@ final class Grid: NSView {
   @objc func next() {
     settle()
     shown = 1 - shown
+    band.heading = headings[shown]
     chosen = nil
     choose(sheets[shown][0])
   }

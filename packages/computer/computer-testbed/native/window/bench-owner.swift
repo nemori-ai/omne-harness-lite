@@ -102,8 +102,9 @@ private final class Stamped: NSWindow {
     let all = NSView(frame: NSRect(x: 0, y: 0, width: 460, height: 370))
     let next = NSButton(title: "Next sheet", target: grid, action: #selector(Grid.next))
     next.frame = NSRect(x: 20, y: 340, width: 120, height: 28)
-    all.addSubview(grid)
-    all.addSubview(next)
+    let name = NSTextField(frame: NSRect(x: 160, y: 342, width: 140, height: 24))
+    name.setAccessibilityLabel("Name")
+    for one in [grid, next, name, grid.band] { all.addSubview(one) }
     return all
   }
   private func openWork() {
