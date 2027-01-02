@@ -163,6 +163,7 @@ function frameOf(frame: SessionObservationFrame): FrameOf<ObserveSession> {
         phase: frame.phase,
         ...progressOf(frame.attempts),
         target: frame.target === null ? null : { projection: frame.target.projection },
+        moved: frame.moved,
       }
     case 'snapshot': {
       const { kind, projection, value, anchor } = frame

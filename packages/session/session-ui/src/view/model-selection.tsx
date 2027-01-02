@@ -205,7 +205,7 @@ function useAskedOpen({ store, tenant, session }: Props, inBar: boolean) {
 }
 
 export function ModelAction(props: Props) {
-  const inBar = useHeadingRead(props.store, props.tenant, props.session)
+  const inBar = useHeadingRead(props.store, 'model', props.tenant, props.session)
   const { entries } = useContext(OpenHistoryContext)
   const history = useRef(entries)
   useLayoutEffect(() => {

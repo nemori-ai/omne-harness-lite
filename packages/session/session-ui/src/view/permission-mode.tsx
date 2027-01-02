@@ -44,7 +44,7 @@ const OPTIONS = MODES.map(mode => ({
 
 /** How the session handles permissions: a quiet dropdown in the heading whose face is the mode in force. */
 export function PermissionModeAction(props: Props) {
-  useHeadingRead(props.store, props.tenant, props.session)
+  useHeadingRead(props.store, 'mode', props.tenant, props.session)
   return <PermissionModeChoice {...props} />
 }
 

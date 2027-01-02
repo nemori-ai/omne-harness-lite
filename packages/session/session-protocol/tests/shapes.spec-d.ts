@@ -174,7 +174,7 @@ type SessionOutcomes = {
     | 'unsupported'
 }
 
-test('the operations are exactly these of session/v2', () => {
+test('the operations are exactly these of session/v3', () => {
   expectTypeOf<Name>().toEqualTypeOf<
     | 'create-session'
     | 'query-create-session'
@@ -228,7 +228,7 @@ test('the operations are exactly these of session/v2', () => {
     'observe-session' | 'observe-sessions'
   >()
   expectTypeOf(sessionProtocol.name).toEqualTypeOf<'session'>()
-  expectTypeOf(sessionProtocol.major).toEqualTypeOf<2>()
+  expectTypeOf(sessionProtocol.major).toEqualTypeOf<3>()
 })
 
 test('each body is the old request body', () => {
@@ -453,6 +453,7 @@ test('observe-session opens on a tenant and a session and has five frame kinds',
           readonly notBefore: string | null
         }
         readonly target: { readonly projection: 'model-output-v1' } | null
+        readonly moved: Readonly<Record<'model' | 'mode' | 'places' | 'queue' | 'calls', string>>
       }
     | {
         readonly kind: 'snapshot'

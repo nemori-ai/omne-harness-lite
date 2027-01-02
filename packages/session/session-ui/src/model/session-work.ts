@@ -1,4 +1,4 @@
-import { readTenantText } from '@omne-harness/public-contract'
+import { readTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
 import { refused } from './notices.ts'
@@ -48,7 +48,11 @@ const NOT_TAKEN_BACK: Readonly<Record<string, string>> = {
 
 const PAGE_LIMIT = 20
 
-type Entry = { work: SessionWork; issued: number; listeners: Set<() => void> }
+type Entry = {
+  work: SessionWork
+  asked: Record<'pending' | 'calls', number>
+  listeners: Set<() => void>
+}
 
 type Outcome = Readonly<{ outcome: string }>
 type Success<A extends Outcome> = Extract<A, { outcome: 'succeeded' }>
@@ -85,7 +89,11 @@ export class SessionWorkStore {
 
   subscribe(tenant: string, session: string, listener: () => void): () => void {
     const key = keyOf(tenant, session)
-    const entry = this.entries.get(key) ?? { work: UNREAD_WORK, issued: 0, listeners: new Set() }
+    const entry = this.entries.get(key) ?? {
+      work: UNREAD_WORK,
+      asked: { pending: 0, calls: 0 },
+      listeners: new Set(),
+    }
     this.entries.set(key, entry)
     entry.listeners.add(listener)
     return () => {
@@ -111,7 +119,7 @@ export class SessionWorkStore {
       text: taken ? TAKEN_BACK : (NOT_TAKEN_BACK[outcome] ?? refused(outcome, '').text),
       words: taken ? words : null,
     })
-    await this.refresh(tenant, session)
+    await this.readQueue(tenant, session)
     return taken
   }
 
@@ -127,27 +135,47 @@ export class SessionWorkStore {
     for (const listener of entry.listeners) listener()
   }
 
-  async refresh(tenant: string, session: string): Promise<void> {
+  async readQueue(tenant: string, session: string): Promise<void> {
+    await this.reading(tenant, session, 'pending', async target => {
+      const body = { ...target, after: null, limit: PAGE_LIMIT }
+      const answer = await notSent(() => this.client['read-pending'](body))
+      const pending = readOf(answer, ({ body: page }) => ({
+        items: page.inputs,
+        more: page.next !== null,
+      }))
+      return work => {
+        // Words sent since are what the person is at now: what became of the ones before is old news.
+        const known = idsOf(work.pending)
+        const newer = known !== null && (idsOf(pending) ?? []).some(input => !known.includes(input))
+        return { ...work, pending, note: newer ? null : work.note }
+      }
+    })
+  }
+
+  async readCalls(tenant: string, session: string): Promise<void> {
+    await this.reading(tenant, session, 'calls', async target => {
+      const answer = await notSent(() => this.client['read-waiting-calls'](target))
+      const calls = readOf(answer, ({ body }) => ({ items: body.calls, more: false }))
+      return work => ({ ...work, calls })
+    })
+  }
+
+  private async reading(
+    tenant: string,
+    session: string,
+    what: keyof Entry['asked'],
+    ask: (
+      target: Readonly<{ tenant: TenantId; session: string }>,
+    ) => Promise<(work: SessionWork) => SessionWork>,
+  ): Promise<void> {
     const entry = this.entries.get(keyOf(tenant, session))
     const owner = readTenantText(tenant)
     if (entry === undefined || owner === undefined) return
-    entry.issued += 1
-    const token = entry.issued
-    const target = { tenant: owner, session }
-    const [pending, calls] = await Promise.all([
-      notSent(() => this.client['read-pending']({ ...target, after: null, limit: PAGE_LIMIT })),
-      notSent(() => this.client['read-waiting-calls'](target)),
-    ])
-    if (entry.issued !== token || this.entries.get(keyOf(tenant, session)) !== entry) return
-    const known = idsOf(entry.work.pending)
-    const read = readOf(pending, ({ body }) => ({ items: body.inputs, more: body.next !== null }))
-    // Words sent since are what the person is at now: what became of the ones before is old news.
-    const newer = known !== null && (idsOf(read) ?? []).some(input => !known.includes(input))
-    const work: SessionWork = {
-      note: newer ? null : entry.work.note,
-      pending: read,
-      calls: readOf(calls, ({ body }) => ({ items: body.calls, more: false })),
-    }
+    entry.asked[what] += 1
+    const token = entry.asked[what]
+    const told = await ask({ tenant: owner, session })
+    if (entry.asked[what] !== token || this.entries.get(keyOf(tenant, session)) !== entry) return
+    const work = told(entry.work)
     if (sameReading(entry.work, work)) return
     entry.work = work
     for (const listener of entry.listeners) listener()

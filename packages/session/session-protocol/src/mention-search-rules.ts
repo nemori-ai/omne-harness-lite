@@ -101,7 +101,6 @@ const read = {
   effect: 'read',
   limit: 'small',
   countsAsAccess: true,
-  since: 30,
 } as const
 export const mentionReads = {
   'search-mentions': {

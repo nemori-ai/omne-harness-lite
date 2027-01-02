@@ -259,6 +259,7 @@
 - `RunState` · `values.d.ts`
 - `RunTerminal` · `values.d.ts`
 - `SESSION_ENTRY_KINDS` · `entries.d.ts`
+- `SESSION_READINGS` · `moved-readings.d.ts`
 - `SavedHandoff` · `segment.d.ts`
 - `SavedModelSelection` · `control-values.d.ts`
 - `ScopeReleaseDisposition` · `values.d.ts`
@@ -369,6 +370,7 @@
 - `SessionPrefixFact` · `history-values.d.ts`
 - `SessionPrincipalBindingSource` · `ports.d.ts`
 - `SessionReadAccessOperation` · `access.d.ts`
+- `SessionReading` · `moved-readings.d.ts`
 - `SessionReconciliation` · `faces.d.ts`
 - `SessionRevision` · `identity.d.ts`
 - `SessionRunLookup` · `control-values.d.ts`
@@ -552,6 +554,7 @@
 - `loopSelections` · `loop-selection.d.ts`
 - `mayHandOff` · `compaction-request.d.ts`
 - `mentionProblem` · `mentions.d.ts`
+- `movedReadings` · `moved-readings.d.ts`
 - `mutationAccessRequest` · `access.d.ts`
 - `onceAuthorizationOf` · `authorizations.d.ts`
 - `openWork` · `judgments.d.ts`
@@ -3473,6 +3476,7 @@ export { forkPointBefore, forkPointText, judgeForkPoint, ownPositionAfter, parse
 export { FORK_SETTLED_WINDOW, forkPointAtEnd, forkRowOf, settledAt, type ForkRow, } from './fork-settled.ts';
 export { sourceRequestIdentities, type SourceRequest, type SourceRequestIdentities, } from './source-requests.ts';
 export { INPUT_FATE_KINDS, foldInputFate, type InputFate } from './input-fate.ts';
+export { SESSION_READINGS, movedReadings, type SessionReading } from './moved-readings.ts';
 export { PENDING_PAGE_LIMIT, PENDING_PREVIEW_CHARS, inputFateOfRows, pendingAcceptances, pendingInputOf, pendingPageOf, previewOf, waitingCalls, type PendingInput, type PendingPage, type WaitingCall, } from './intake-reads.ts';
 export { checkedProcessor, createBeforeIntakeRegistry, judgeIntakeBlocks, bringsOrigin, keepsTheWords, originalContent, screenInput, type BeforeIntakeRegistry, type IntakeBlockRefusal, type IntakeProcessor, type IntakeScreening, type IntakeVerdict, type Screened, } from './before-intake.ts';
 export { projectModelMessage } from './model-projection.ts';
@@ -4646,6 +4650,20 @@ export declare function compactionReads(log: readonly HistoryEntry[], snapshot: 
 export declare function compactionContextForView(entries: readonly HistoryEntry[], snapshot: WorkSnapshot, rows: readonly ModelViewRow[], upper: number | null, through: string | null, inherited?: number): CompactionContext | null;
 ```
 
+## 声明文件 `moved-readings.d.ts`
+
+```ts
+export declare const SESSION_READINGS: readonly [
+    'model',
+    'mode',
+    'places',
+    'queue',
+    'calls'
+];
+export type SessionReading = (typeof SESSION_READINGS)[number];
+export declare const movedReadings: (kinds: readonly string[]) => readonly SessionReading[];
+```
+
 ## 声明文件 `observation-validation.d.ts`
 
 ```ts
@@ -5538,8 +5556,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:bba98812dc4056e36d6d02eb3b4d6edf4a04f76eabfbdc1aab1fafac3beeb112";
-export declare const SESSION_RELEASE_DIGEST = "sha256:bba98812dc4056e36d6d02eb3b4d6edf4a04f76eabfbdc1aab1fafac3beeb112";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:fad8994222ee3c54621a7a70116dec183449f0bbfd5741be509870ab46f22e30";
+export declare const SESSION_RELEASE_DIGEST = "sha256:fad8994222ee3c54621a7a70116dec183449f0bbfd5741be509870ab46f22e30";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

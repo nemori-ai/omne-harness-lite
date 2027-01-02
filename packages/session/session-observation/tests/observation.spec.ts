@@ -10,6 +10,7 @@ import {
   ended,
   mainCall,
   message,
+  movedAt,
   otherCall,
   settle,
   started,
@@ -56,6 +57,7 @@ describe('the domain face', () => {
       phase: null,
       attempts: null,
       target: null,
+      moved: movedAt('2'),
     })
   })
 
@@ -193,13 +195,17 @@ describe('the locate axis', () => {
   })
 
   it.each([
-    'session.model-selected',
-    'session.mode-changed',
-    'session.archived',
-    'session.unarchived',
+    ['session.model-selected', { model: '2' }],
+    ['session.mode-changed', { mode: '2' }],
+    ['session.permission-assigned', { mode: '2' }],
+    ['session.workspace-changed', { places: '2' }],
+    ['intake.taken-back', { queue: '2' }],
+    ['extension.passage', { calls: '2' }],
+    ['session.archived', { queue: '2', calls: '2' }],
+    ['session.unarchived', {}],
   ])(
-    'notice-standing: %s changes what the session stands at, so it locates and the state frame takes the new revision',
-    async kind => {
+    'notice-standing: %s changes what the session stands at, so it locates and the state frame says what may have moved',
+    async (kind, moved) => {
       const log = new FakeLog(started('run_1'))
       const w = world(log)
       const frames = await open(w)
@@ -215,10 +221,28 @@ describe('the locate axis', () => {
         phase: null,
         attempts: null,
         target: null,
+        moved: movedAt('1', moved),
       })
       expect(w.log.reads()).toBe(2)
     },
   )
+
+  it('notice-missed: after a commit nobody told of, the next look and the next notice say that every reading may have moved', async () => {
+    const log = new FakeLog(started('run_1'))
+    const w = world(log)
+    const frames = await open(w)
+    await frame(frames)
+    log.append({ kind: 'session.model-selected', payload: {} })
+    const looked = await afterInterval(w, frames)
+    expect(looked.value).toMatchObject({ revision: '2', moved: movedAt('2') })
+    expect(await frame(frames)).toEqual({ kind: 'refreshing' })
+    log.append({ kind: 'session.model-selected', payload: {} }, message('hi'))
+    w.notices.commit('message.user')
+    expect(await frame(frames)).toMatchObject({ revision: '4', moved: movedAt('4') })
+    log.append(message('more'))
+    w.notices.commit('message.user')
+    expect(await frame(frames)).toMatchObject({ revision: '5', moved: movedAt('4') })
+  })
 
   it('notice-unrelated: a notice whose kinds do not meet the set is ignored', async () => {
     const w = world(new FakeLog(started('run_1')))

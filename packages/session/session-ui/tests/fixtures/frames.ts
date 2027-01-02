@@ -3,13 +3,33 @@ import type { Instant } from '@omne-harness/utc-instant'
 import type { WireEntry } from '../../src/model/content.ts'
 import { toTree, type JsonTree, type Plain } from '../../src/model/plain.ts'
 
-export function stateFrame(run: string | null, revision: string): ObserveSessionFrame {
+/** Each reading moved last at the revision of the frame, unless told otherwise. */
+export function movedAt(
+  revision: string,
+  other: Partial<Record<'model' | 'mode' | 'places' | 'queue' | 'calls', string>> = {},
+) {
+  return {
+    model: revision,
+    mode: revision,
+    places: revision,
+    queue: revision,
+    calls: revision,
+    ...other,
+  }
+}
+
+export function stateFrame(
+  run: string | null,
+  revision: string,
+  moved: Parameters<typeof movedAt>[1] = {},
+): ObserveSessionFrame {
   return {
     kind: 'state',
     run,
     revision,
     phase: run === null ? null : 'running',
     target: run === null ? null : { projection: 'model-output-v1' },
+    moved: movedAt(revision, moved),
   }
 }
 

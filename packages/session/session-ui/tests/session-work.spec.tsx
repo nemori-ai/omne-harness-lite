@@ -232,8 +232,12 @@ const press = async (name: string | RegExp, within_: HTMLElement = work()!) => {
   fireEvent.click(within(within_).getByRole('button', { name }))
   await settle()
 }
-const answerWork = async (fake: FakeClient, inputs: readonly unknown[]) => {
+const answerQueue = async (fake: FakeClient, inputs: readonly unknown[]) => {
   ;(await fake.next('read-pending')).answer(pending(inputs))
+  await settle()
+}
+const answerWork = async (fake: FakeClient, inputs: readonly unknown[]) => {
+  await answerQueue(fake, inputs)
   ;(await fake.next('read-waiting-calls')).answer(calls([]))
   await settle()
 }
@@ -250,7 +254,7 @@ it('编辑：先收回，收成了才把原话放回输入框，已经写了的�
   expect(written()).toBe('还有一句')
   asked.answer({ outcome: 'succeeded', body: { recovered: false } })
   await settle()
-  await answerWork(fake, [])
+  await answerQueue(fake, [])
   expect(written()).toBe('再帮我看一下第二个文件\n\n还有一句')
   expect(document.activeElement).toBe(composer())
   expect(work()).toBeNull()
@@ -296,7 +300,7 @@ it('编辑：指着的东西跟着回来，仍是一枚，再发时一起带走'
   await press(/^编辑/)
   ;(await fake.next('take-back-input')).answer({ outcome: 'succeeded', body: { recovered: false } })
   await settle()
-  await answerWork(fake, [])
+  await answerQueue(fake, [])
   expect(written()).toBe('看 @cart.ts')
   expect(document.querySelector('.omne-pointed')?.textContent).toBe('@cart.ts')
   const asked = await fake.next('locate-mention')
@@ -318,7 +322,7 @@ it('收回：说收回了，话先留着，能放回输入框；放回之后这�
   await press('收回')
   ;(await fake.next('take-back-input')).answer({ outcome: 'succeeded', body: { recovered: false } })
   await settle()
-  await answerWork(fake, [])
+  await answerQueue(fake, [])
   expect(within(work()!).getByRole('status').textContent).toBe('收回了一句话。')
   expect(written()).toBe('')
   await press('放回输入框')
@@ -337,7 +341,7 @@ it.each([
   await press(/^编辑/)
   ;(await fake.next('take-back-input')).answer({ outcome, body: {} })
   await settle()
-  await answerWork(fake, outcome === 'conflict' ? [] : [WAITS])
+  await answerQueue(fake, outcome === 'conflict' ? [] : [WAITS])
   expect(within(work()!).getByRole('status').textContent).toBe(text)
   expect(written()).toBe('')
   expect(within(work()!).queryByRole('button', { name: '放回输入框' })).toBeNull()
@@ -359,6 +363,6 @@ it('又发了新的话，上一次收回的那一行就不留了', async () => {
   await press('收回')
   ;(await fake.next('take-back-input')).answer({ outcome: 'succeeded', body: { recovered: false } })
   await settle()
-  await answerWork(fake, [input('in_9', '换一句')])
+  await answerQueue(fake, [input('in_9', '换一句')])
   expect(work()!.textContent).not.toContain('收回了')
 })

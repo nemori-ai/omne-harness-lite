@@ -6,7 +6,8 @@ import {
   type ModelStreamDelta,
   type ModelStreamSnapshot,
 } from '@omne-harness/model-contract'
-import type { RunId, SessionRevision } from '@omne-harness/session-contract'
+import { SESSION_READINGS, type RunId, type SessionRevision } from '@omne-harness/session-contract'
+import type { MovedAt } from './moved-at.ts'
 
 export type StateFrame = Readonly<{
   kind: 'state'
@@ -15,6 +16,7 @@ export type StateFrame = Readonly<{
   phase: string | null
   attempts: DispatchProgress | null
   target: Readonly<{ projection: 'model-output-v1' }> | null
+  moved: MovedAt
 }>
 
 export type SessionObservationFrame =
@@ -76,7 +78,8 @@ export class FrameTranslator {
       last.revision === fields.revision &&
       last.phase === fields.phase &&
       sameProgress(last.attempts, fields.attempts) &&
-      (last.target === null) === (fields.target === null)
+      (last.target === null) === (fields.target === null) &&
+      SESSION_READINGS.every(reading => last.moved[reading] === fields.moved[reading])
     )
       return null
     this.#last = fields

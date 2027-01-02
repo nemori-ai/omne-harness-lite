@@ -30,7 +30,7 @@ function processOf(bus: Bus, self: string): Locality {
 }
 
 const CALL: ForwardedCall = {
-  protocol: { name: 'session', major: 2 },
+  protocol: { name: 'session', major: 3 },
   operation: 'send-input',
   body: { session: 's-1' },
   tenant: 'tenant-a',

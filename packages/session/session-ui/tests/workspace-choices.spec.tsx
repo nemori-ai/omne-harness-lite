@@ -10,7 +10,7 @@ import type {
   WorkspaceChoiceSource,
 } from '../src/cordis.ts'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
-import { listed, listPage, page } from './fixtures/frames.ts'
+import { listed, listPage, page, stateFrame } from './fixtures/frames.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
 import { type, written } from './fixtures/words.ts'
 
@@ -481,15 +481,7 @@ describe('changing where the session works', () => {
     expect(foot()).toBe('回车：换成它目录、文件范围和 AGENTS.md 从下一步起Skill 等能力从下一轮起')
     await press('Escape')
     const [observation] = fake.observations
-    act(() =>
-      observation?.push({
-        kind: 'state',
-        run: 'run_1',
-        revision: '2',
-        phase: 'running',
-        target: null,
-      } as never),
-    )
+    act(() => observation?.push(stateFrame('run_1', '2')))
     await settle()
     await modO(shell)
     expect(foot()).toContain('已经发出的动作在原来的目录做完')

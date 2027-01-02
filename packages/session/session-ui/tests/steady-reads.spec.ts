@@ -66,19 +66,19 @@ it('each store of a session reads again in silence until the answer says somethi
   const again = async () => {
     await calls.refresh(TENANT, SESSION)
     await mode.load(TENANT, SESSION)
-    await work.refresh(TENANT, SESSION)
+    await Promise.all([work.readQueue(TENANT, SESSION), work.readCalls(TENANT, SESSION)])
   }
   await settle()
   await again()
   const told = () => Object.values(heard).map(each => each.mock.calls.length)
-  expect(told()).toEqual([1, 1, 1])
+  expect(told()).toEqual([1, 1, 2])
   now = { ...body, revision: '2' }
   await again()
-  expect(told()).toEqual([1, 1, 1])
+  expect(told()).toEqual([1, 1, 2])
   expect(mode.read(TENANT, SESSION)).toMatchObject({ mode: 'ask', revision: '2' })
   now = { ...body, mode: 'never', calls: [{ name: 'b' }] }
   await again()
-  expect(told()).toEqual([2, 2, 2])
+  expect(told()).toEqual([2, 2, 3])
   stop()
 })
 

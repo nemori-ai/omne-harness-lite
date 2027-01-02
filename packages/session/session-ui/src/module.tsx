@@ -128,6 +128,7 @@ import { PartDrawContext } from './view/part-draw.ts'
 import { EntryFocusContext } from './view/shown-entry.ts'
 import { PermissionModeAction } from './view/permission-mode.tsx'
 import { ReviewNotice } from './view/review-notice.tsx'
+import type { LogPoint } from './view/paced.ts'
 import { QueuedInputs, SessionWork, type QueueReads } from './view/session-work.tsx'
 import { sessionPaperItem, sessionPaperPick, sessionParts } from './parts.ts'
 import { sessionSayItem } from './say-item.ts'
@@ -334,24 +335,24 @@ function workOf(
   attach: ComposerDraftStore['giveBack'],
 ) {
   return {
-    work: (session: string, revision: string | null, reads: QueueReads): ReactNode =>
+    work: (session: string, log: LogPoint, reads: QueueReads): ReactNode =>
       scope === undefined ? null : (
         <SessionWork
           store={held}
           tenant={scope}
           session={session}
-          revision={revision}
+          log={log}
           {...reads}
           attach={attach}
         />
       ),
-    queue: (session: string, revision: string | null, inLine: InLine): ReactNode =>
+    queue: (session: string, log: LogPoint, inLine: InLine): ReactNode =>
       scope === undefined ? null : (
         <QueuedInputs
           store={held}
           tenant={scope}
           session={session}
-          revision={revision}
+          log={log}
           inLine={inLine}
           attach={attach}
         />

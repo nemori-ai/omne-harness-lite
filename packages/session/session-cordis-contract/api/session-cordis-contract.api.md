@@ -259,6 +259,7 @@
 - `RunState` · 包 `@omne-harness/session-contract`
 - `RunTerminal` · 包 `@omne-harness/session-contract`
 - `SESSION_ENTRY_KINDS` · 包 `@omne-harness/session-contract`
+- `SESSION_READINGS` · 包 `@omne-harness/session-contract`
 - `SavedHandoff` · 包 `@omne-harness/session-contract`
 - `SavedModelSelection` · 包 `@omne-harness/session-contract`
 - `ScopeReleaseDisposition` · 包 `@omne-harness/session-contract`
@@ -380,6 +381,7 @@
 - `SessionPrefixFact` · 包 `@omne-harness/session-contract`
 - `SessionPrincipalBindingSource` · 包 `@omne-harness/session-contract`
 - `SessionReadAccessOperation` · 包 `@omne-harness/session-contract`
+- `SessionReading` · 包 `@omne-harness/session-contract`
 - `SessionReconciliation` · 包 `@omne-harness/session-contract`
 - `SessionReplayFacts` · `context-facts.d.ts`
 - `SessionRequestChoice` · `adopted-request.d.ts`
@@ -570,6 +572,7 @@
 - `loopSelections` · 包 `@omne-harness/session-contract`
 - `mayHandOff` · 包 `@omne-harness/session-contract`
 - `mentionProblem` · 包 `@omne-harness/session-contract`
+- `movedReadings` · 包 `@omne-harness/session-contract`
 - `mutationAccessRequest` · 包 `@omne-harness/session-contract`
 - `onceAuthorizationOf` · 包 `@omne-harness/session-contract`
 - `openWork` · 包 `@omne-harness/session-contract`

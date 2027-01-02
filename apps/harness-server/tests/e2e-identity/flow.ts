@@ -572,10 +572,10 @@ export async function runIdentityFlow(): Promise<FlowRecord> {
     steps.push({
       step: 10,
       label:
-        'A read-history of the session of B with tB (protocol client of session/v2: the CLI has no read-history command)',
+        'A read-history of the session of B with tB (protocol client of session/v3: the CLI has no read-history command)',
       command: [
         'CALL',
-        'session/v2',
+        'session/v3',
         'operation=read-history',
         'tenant=tB',
         'session=<session of B>',

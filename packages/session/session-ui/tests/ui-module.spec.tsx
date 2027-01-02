@@ -27,11 +27,11 @@ async function settle(): Promise<void> {
   })
 }
 
-it('要 session/v2 这份协议：协议在时模块被采用', async () => {
+it('要 session/v3 这份协议：协议在时模块被采用', async () => {
   const { shell } = await mountModule(createFakeClient().client, TENANT)
   expect(shell.adoption('session-ui')).toMatchObject({
     kind: 'adopted',
-    bindings: { session: { key: 'session/v2' } },
+    bindings: { session: { key: 'session/v3' } },
   })
 })
 

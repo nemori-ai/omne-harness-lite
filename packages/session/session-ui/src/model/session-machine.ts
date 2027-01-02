@@ -21,6 +21,7 @@ import {
   settleLive,
   type Content,
 } from './content.ts'
+import { sameReading } from './same-reading.ts'
 import type { SenderSeen } from './composer-assistant.ts'
 import {
   isEmpty,
@@ -128,6 +129,7 @@ export type Open = Readonly<{
   history: History
   older: Older
   revision: string | null
+  moved: Moved | null
   content: Content
   openedThrough: string | null
   inputs: readonly PendingInput[]
@@ -270,6 +272,7 @@ function opened(session: string, first: Words | null = null): Step {
     history: { reading: 1, issued: 1, again: false, failure: null },
     older: NO_OLDER,
     revision: null,
+    moved: null,
     content: EMPTY_CONTENT,
     openedThrough: null,
     inputs,
@@ -591,6 +594,19 @@ function laterRevision(held: string | null, seen: string): string {
 }
 
 type Attempts = FrameOf<'state'>['attempts']
+export type Moved = FrameOf<'state'>['moved']
+
+function laterMoved(held: Moved | null, seen: Moved): Moved {
+  if (held === null) return seen
+  const later = {
+    model: laterRevision(held.model, seen.model),
+    mode: laterRevision(held.mode, seen.mode),
+    places: laterRevision(held.places, seen.places),
+    queue: laterRevision(held.queue, seen.queue),
+    calls: laterRevision(held.calls, seen.calls),
+  }
+  return sameReading(held, later) ? held : later
+}
 
 function askedAgain(content: Content, attempts: Attempts): Content {
   const last = attempts?.last
@@ -610,7 +626,8 @@ const FRAME: FrameHandlers = {
     const revision = laterRevision(live.revision, frame.revision)
     const kept = run.kind === 'idle' ? settleLive(live.content, revision) : live.content
     const content = askedAgain(kept, run.kind === 'idle' ? undefined : frame.attempts)
-    const next: Open = { ...live, run, revision, content }
+    const moved = laterMoved(live.moved, frame.moved)
+    const next: Open = { ...live, run, revision, moved, content }
     return behind(next, revision) ? startHistoryRead(next) : same(next)
   },
   snapshot: (live, frame) => {

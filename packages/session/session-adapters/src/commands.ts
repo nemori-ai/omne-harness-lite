@@ -14,7 +14,7 @@ import {
 
 export const SESSION_COMMANDS = 'session-commands'
 
-const SESSION = Object.freeze({ name: 'session', major: 2 })
+const SESSION = Object.freeze({ name: 'session', major: 3 })
 
 /** A model the session could be pointed at, as its owner lists it for the asker now. */
 export type ModelChoice = Readonly<{

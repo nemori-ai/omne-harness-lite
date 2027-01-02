@@ -73,7 +73,7 @@ function brokenOff(asked: Asked, ...first: readonly object[]): GatewayAnswer {
 
 async function sessionCall(tree: ReleaseTree, operation: string, body: object) {
   const response = await fetch(
-    `http://127.0.0.1:${String(tree.port)}/api/session/v2/${operation}`,
+    `http://127.0.0.1:${String(tree.port)}/api/session/v3/${operation}`,
     {
       method: 'POST',
       headers: {

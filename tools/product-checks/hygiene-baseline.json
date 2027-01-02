@@ -476,7 +476,7 @@
       },
       "packages/session/session-observation/src/observation.ts": {
         "count": 2,
-        "longest": 237
+        "longest": 235
       },
       "packages/session/session/src/advance.ts": {
         "count": 1,

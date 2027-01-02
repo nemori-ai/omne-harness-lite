@@ -44,11 +44,11 @@ const commandOperation = object({
   detail: { rule: nullable(text) },
 })
 export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
-const effort = { kind: 'literal', values: REASONING_EFFORTS, later: { max: 22 } } as const
+const effort = { kind: 'literal', values: REASONING_EFFORTS } as const
 
 const modelSelection = {
   model: { rule: text },
-  reasoningEffort: { rule: effort, optional: true, since: 2 },
+  reasoningEffort: { rule: effort, optional: true },
 } as const
 
 const producer = object({ kind: { rule: literal('model', 'tool') }, call: { rule: text } })
@@ -84,7 +84,6 @@ const backgroundCall = object({
   openedIn: {
     rule: nullable(object({ workspace: { rule: text }, instance: { rule: text } })),
     optional: true,
-    since: 27,
   },
 })
 const backgroundCalls = object({
@@ -117,7 +116,7 @@ const limited = ruleCodec(
   object({
     resource: { rule: literal('pending-inputs', 'input-bytes') },
     limit: { rule: { kind: 'positive-integer' } },
-    mention: { rule: { kind: 'count' }, optional: true, since: 31 },
+    mention: { rule: { kind: 'count' }, optional: true },
   }),
 )
 
@@ -131,14 +130,14 @@ const page = {
   parent: { rule: nullable(session), optional: true },
   attendance: { rule: nullable(attendance), optional: true },
   definition: { rule: nullable(text), optional: true },
-  conversations: { rule: boolean, optional: true, since: 17 },
-  workspace: { rule: nullable(text), optional: true, since: 24 },
+  conversations: { rule: boolean, optional: true },
+  workspace: { rule: nullable(text), optional: true },
 } as const
 const listSessions = object({
   ...page,
-  pinnedFirst: { rule: boolean, optional: true, since: 23 },
-  withWorkspaces: { rule: boolean, optional: true, since: 24 },
-  titleContains: { rule: nullable(anyText), optional: true, since: 34 },
+  pinnedFirst: { rule: boolean, optional: true },
+  withWorkspaces: { rule: boolean, optional: true },
+  titleContains: { rule: nullable(anyText), optional: true },
 })
 // The archived list narrows by archive time (from inclusive, to exclusive), by how, by title text.
 const listArchivedSessions = object({
@@ -149,7 +148,6 @@ const listArchivedSessions = object({
   titleContains: { rule: nullable(anyText), optional: true },
 })
 
-// What a session is to others. A server that does not know these yet leaves them out, so each is optional.
 const standing = {
   relation: { rule: relation, optional: true },
   parent: { rule: nullable(session), optional: true },
@@ -158,7 +156,7 @@ const standing = {
   depth: { rule: { kind: 'count' }, optional: true },
   attendance: { rule: attendance, optional: true },
   definition: { rule: text, optional: true },
-  workspaces: { rule: listedWorkspaces, optional: true, since: 24 },
+  workspaces: { rule: listedWorkspaces, optional: true },
 } as const
 const sessionItem = {
   session: { rule: session },
@@ -166,8 +164,8 @@ const sessionItem = {
   lastActivityAt: { rule: nullable(instant) },
   lifecycle: { rule: literal('initializing', 'dormant', 'active', 'frozen', 'archived') },
   title: { rule: nullable(anyText) },
-  pinned: { rule: boolean, optional: true, since: 23 },
-  backgroundCalls: { rule: { kind: 'count' }, optional: true, since: 23 },
+  pinned: { rule: boolean, optional: true },
+  backgroundCalls: { rule: { kind: 'count' }, optional: true },
   ...standing,
 } as const
 const listOf = <const F extends Fields, const G extends Fields>(item: F, more: G) =>
@@ -179,8 +177,8 @@ const listOf = <const F extends Fields, const G extends Fields>(item: F, more: G
   })
 // Beside the page: every workspace the listed sessions work in, when it is asked for.
 const sessionList = listOf(sessionItem, {
-  workspaces: { rule: listedWorkspaces, optional: true, since: 24 },
-  moreWorkspaces: { rule: boolean, optional: true, since: 24 },
+  workspaces: { rule: listedWorkspaces, optional: true },
+  moreWorkspaces: { rule: boolean, optional: true },
 })
 const archivedList = listOf(
   {
@@ -251,9 +249,8 @@ const waiting = object({
                   }),
                 ),
                 optional: true,
-                since: 5,
               },
-              interruptions: { rule: { kind: 'count' }, optional: true, since: 19 },
+              interruptions: { rule: { kind: 'count' }, optional: true },
             }),
           ),
         },
@@ -337,6 +334,13 @@ const dispatchProgress = object({
   },
   notBefore: { rule: nullable(text) },
 })
+const movedAt = object({
+  model: { rule: anyText },
+  mode: { rule: anyText },
+  places: { rule: anyText },
+  queue: { rule: anyText },
+  calls: { rule: anyText },
+})
 const observeSessionFrame = {
   kind: 'one-of',
   rules: [
@@ -347,16 +351,16 @@ const observeSessionFrame = {
       phase: { rule: nullable(text) },
       attempts: { rule: dispatchProgress, optional: true },
       target: { rule: nullable(object({ projection: modelOutput })) },
+      moved: { rule: movedAt },
     }),
     object({
       kind: { rule: literal('snapshot') },
       projection: modelOutput,
       value: { rule: json },
-      anchor: { rule: anyText, optional: true, since: 14 },
+      anchor: { rule: anyText, optional: true },
       part: {
         rule: object({ text: { rule: anyText }, last: { rule: boolean } }),
         optional: true,
-        since: 18,
       },
     }),
     projected('delta'),
@@ -377,7 +381,7 @@ const loopRefusal = literal('unknown-name', 'disabled', 'not-allowed', 'unfit')
 
 export const sessionProtocol = defineProtocol({
   name: 'session',
-  major: 2,
+  major: 3,
   operations: {
     'create-session': {
       identity: 'acting-tenant',
@@ -390,8 +394,8 @@ export const sessionProtocol = defineProtocol({
           model: { rule: text, optional: true },
           resource: { rule: resource, optional: true },
           purpose: { rule: anyText },
-          loop: { rule: text, optional: true, since: 8 },
-          reasoningEffort: { ...modelSelection.reasoningEffort, since: 9 },
+          loop: { rule: text, optional: true },
+          reasoningEffort: { ...modelSelection.reasoningEffort },
         }),
       ),
       outcomes: {
@@ -402,26 +406,22 @@ export const sessionProtocol = defineProtocol({
             definition: {
               rule: object({ reason: { rule: literal('not-master') } }),
               optional: true,
-              since: 26,
             },
             loop: {
               rule: object({ reason: { rule: loopRefusal }, detail: { rule: nullable(anyText) } }),
               optional: true,
-              since: 8,
             },
             model: {
               rule: object({
                 reason: { rule: literal('unsupported-effort', 'effort-without-model') },
               }),
               optional: true,
-              since: 9,
             },
-            field: { rule: text, optional: true, since: 15 },
-            reason: { rule: anyText, optional: true, since: 15 },
+            field: { rule: text, optional: true },
+            reason: { rule: anyText, optional: true },
             resource: {
               rule: object({ reason: { rule: refusedResource } }),
               optional: true,
-              since: 24,
             },
           }),
         ),
@@ -447,16 +447,16 @@ export const sessionProtocol = defineProtocol({
           acceptId: { rule: text },
           inputId: { rule: text },
           message: { rule: { kind: 'user-message' } },
-          seen: { rule: seen, optional: true, since: 3 },
+          seen: { rule: seen, optional: true },
           mentions,
-          afterRun: { rule: literal('yes'), optional: true, since: 3 },
+          afterRun: { rule: literal('yes'), optional: true },
         }),
       ),
       outcomes: {
         succeeded: ruleCodec(
           object({
             recovered: { rule: boolean },
-            operation: { rule: commandOperation, optional: true, since: 3 },
+            operation: { rule: commandOperation, optional: true },
           }),
         ),
         limited,
@@ -478,7 +478,7 @@ export const sessionProtocol = defineProtocol({
           acceptId: { rule: text },
           inputId: { rule: text },
           message: { rule: { kind: 'user-message' } },
-          seen: { rule: seen, optional: true, since: 3 },
+          seen: { rule: seen, optional: true },
           mentions,
         }),
       ),
@@ -487,7 +487,7 @@ export const sessionProtocol = defineProtocol({
           object({
             recovered: { rule: boolean },
             as: { rule: literal('interrupt', 'ordinary') },
-            operation: { rule: commandOperation, optional: true, since: 3 },
+            operation: { rule: commandOperation, optional: true },
           }),
         ),
         limited,
@@ -504,7 +504,7 @@ export const sessionProtocol = defineProtocol({
       limit: 'small',
       body: ruleCodec(object({ ...target, acceptId: { rule: text } })),
       outcomes: {
-        succeeded: ruleCodec(object({ command: { rule: boolean, optional: true, since: 31 } })),
+        succeeded: ruleCodec(object({ command: { rule: boolean, optional: true } })),
         'not-committed': empty,
         unknown: true,
       },
@@ -524,7 +524,6 @@ export const sessionProtocol = defineProtocol({
         ),
       },
       countsAsAccess: true,
-      since: 7,
     },
     'read-history': {
       identity: 'login',
@@ -551,17 +550,18 @@ export const sessionProtocol = defineProtocol({
       body: ruleCodec(object(target)),
       outcomes: { succeeded: ruleCodec(deliveredFiles), invalid: empty },
       countsAsAccess: true,
-      since: 12,
     },
     'read-touched-file': {
       ...loginRead,
       body: ruleCodec(object({ ...target, ...touchedFile })),
       outcomes: { succeeded: ruleCodec(touchedAnswer), invalid: empty },
-      since: 29,
     },
     ...mentionReads,
-    ...sessionSettingOperations,
-    ...sessionDenialOperations,
+    // By name: the declarations written for a spread lose what the pipeline adds to each outcome.
+    'list-session-settings': sessionSettingOperations['list-session-settings'],
+    'set-session-setting': sessionSettingOperations['set-session-setting'],
+    'list-session-denials': sessionDenialOperations['list-session-denials'],
+    'lift-session-denial': sessionDenialOperations['lift-session-denial'],
     'read-waiting-calls': {
       ...loginRead,
       body: ruleCodec(object(target)),
@@ -738,7 +738,7 @@ export const sessionProtocol = defineProtocol({
             reason: {
               rule: literal('unknown-name', 'withdrawn', 'excluded', 'modality', 'locked', 'scope'),
             },
-            detail: { rule: literal('unsupported-effort'), optional: true, since: 2 },
+            detail: { rule: literal('unsupported-effort'), optional: true },
             blocks: { rule: { kind: 'array', item: blockPosition, max: 16 }, optional: true },
           }),
         ),
@@ -759,9 +759,9 @@ export const sessionProtocol = defineProtocol({
           ...target,
           controlId: { rule: text },
           resource: { rule: nullable(resource) },
-          seen: { rule: seenSelection, optional: true, since: 24 },
-          frees: { rule: { kind: 'array', item: text }, optional: true, since: 27 },
-          emptied: { rule: boolean, optional: true, since: 27 },
+          seen: { rule: seenSelection, optional: true },
+          frees: { rule: { kind: 'array', item: text }, optional: true },
+          emptied: { rule: boolean, optional: true },
         }),
       ),
       outcomes: {
@@ -804,7 +804,6 @@ export const sessionProtocol = defineProtocol({
         ),
       },
       countsAsAccess: true,
-      since: 4,
     },
     'compact-session': {
       identity: 'login',
@@ -825,7 +824,6 @@ export const sessionProtocol = defineProtocol({
         conflict: ruleCodec(object({ reason: { rule: literal('changed') } })),
       },
       countsAsAccess: true,
-      since: 13,
     },
     'read-model-selection': {
       identity: 'login',
@@ -852,7 +850,7 @@ export const sessionProtocol = defineProtocol({
           object({
             reason: { rule: literal('unknown-name', 'disabled') },
             detail: { rule: nullable(anyText) },
-            refusal: { rule: loopRefusal, optional: true, since: 8 },
+            refusal: { rule: loopRefusal, optional: true },
           }),
         ),
         archived: empty,
@@ -861,7 +859,6 @@ export const sessionProtocol = defineProtocol({
         conflict: empty,
       },
       countsAsAccess: true,
-      since: 6,
     },
     'read-loop-selection': {
       identity: 'login',
@@ -872,14 +869,13 @@ export const sessionProtocol = defineProtocol({
         succeeded: ruleCodec(
           object({
             loop: { rule: nullable(text) },
-            selected: { rule: literal('none', 'named', 'graph'), optional: true, since: 10 },
+            selected: { rule: literal('none', 'named', 'graph'), optional: true },
             revision: { rule: anyText },
           }),
         ),
         'not-found': empty,
       },
       countsAsAccess: true,
-      since: 6,
     },
     // What a call the loop made of its own was asked and gave back, by its record in this session's history.
     'read-call-record': {
@@ -892,19 +888,16 @@ export const sessionProtocol = defineProtocol({
         'not-found': empty,
       },
       countsAsAccess: true,
-      since: 11,
     },
     'read-history-entry': {
       ...loginRead,
       body: ruleCodec(readHistoryEntry),
       outcomes: { succeeded: ruleCodec(historyEntryPart), 'not-found': empty, invalid: empty },
-      since: 18,
     },
     'read-session-defaults': {
       ...loginRead,
       body: ruleCodec(object({ tenant: { rule: tenant } })),
       outcomes: { succeeded: ruleCodec(object({ definition: { rule: nullable(text) } })) },
-      since: 16,
     },
     'read-session-place': {
       ...loginRead,
@@ -915,11 +908,10 @@ export const sessionProtocol = defineProtocol({
             conversation: { rule: session },
             earlier: { rule: nullable(session) },
             parent: { rule: nullable(session) },
-            title: { rule: nullable(anyText), optional: true, since: 20 },
+            title: { rule: nullable(anyText), optional: true },
           }),
         ),
       },
-      since: 17,
     },
     'rename-session': {
       identity: 'login',
@@ -937,7 +929,6 @@ export const sessionProtocol = defineProtocol({
         conflict: empty,
       },
       countsAsAccess: true,
-      since: 20,
     },
     'pin-session': {
       identity: 'login',
@@ -950,7 +941,6 @@ export const sessionProtocol = defineProtocol({
         conflict: empty,
       },
       countsAsAccess: true,
-      since: 23,
     },
     'take-back-input': {
       identity: 'login',
@@ -964,7 +954,6 @@ export const sessionProtocol = defineProtocol({
         unknown: true,
       },
       countsAsAccess: true,
-      since: 23,
     },
   },
   observations: {
@@ -973,7 +962,6 @@ export const sessionProtocol = defineProtocol({
       open: ruleCodec(object({ tenant: { rule: tenant } })),
       frame: ruleCodec(object({ kind: { rule: literal('changed') } })),
       ends: [],
-      since: 23,
     },
     'observe-session': {
       identity: 'login',

@@ -20,7 +20,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
-import { REREAD_EVERY_MS, usePaced } from './paced.ts'
+import { NOT_FOLLOWED, useReadAgain, type LogPoint } from './paced.ts'
 
 /** In the bar a choice reports its element, so its width is known while folded; in the `⋯` it tells `say`. */
 export type HeadingFold =
@@ -46,11 +46,13 @@ export function useHeadingPlace(): HeadingFold['place'] {
   return useContext(HeadingFoldContext).place
 }
 
-export const HeadingRevisionContext = createContext<string | null>(null)
+export const HeadingLogContext = createContext<LogPoint>(NOT_FOLLOWED)
 
-type HeadingReader = Readonly<{ load(tenant: string, session: string): Promise<void> }>
+type HeadingReader = Readonly<{
+  read(tenant: string, session: string): Readonly<{ kind: string }>
+  load(tenant: string, session: string): Promise<void>
+}>
 
-/** The bar reads a heading item's value at each log position: the server answers, whoever changed it. */
 export function useHeadingOpening(rank: FoldRank): boolean {
   const fold = useContext(HeadingFoldContext)
   return fold.place === 'menu' && fold.opening === rank
@@ -73,9 +75,19 @@ export function useHeadingFolded(rank: FoldRank): boolean {
   return useContext(HeadingFoldContext).folded >= rank
 }
 
-export function useHeadingRead(store: HeadingReader, tenant: string, session: string): boolean {
+/** The bar reads a heading item's value again when the log may have moved it: the server answers, whoever changed it. */
+export function useHeadingRead(
+  store: HeadingReader,
+  reading: 'model' | 'mode',
+  tenant: string,
+  session: string,
+): boolean {
   const inBar = useHeadingPlace() === 'bar'
-  const at = usePaced(useContext(HeadingRevisionContext), REREAD_EVERY_MS)
+  const at = useReadAgain(
+    useContext(HeadingLogContext),
+    reading,
+    store.read(tenant, session).kind === 'unreadable',
+  )
   useEffect(() => {
     if (inBar) void store.load(tenant, session)
   }, [store, tenant, session, inBar, at])

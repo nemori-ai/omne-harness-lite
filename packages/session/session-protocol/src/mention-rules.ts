@@ -18,7 +18,6 @@ const mention = object({
 export const mentions = {
   rule: { kind: 'array', item: mention, max: 64 },
   optional: true,
-  since: 28,
 } as const
 const mentionRefused = object({
   code: { rule: literal('mention-refused') },
@@ -28,8 +27,8 @@ const mentionRefused = object({
 })
 export const inputRefusal = ruleCodec(
   object({
-    field: { rule: text, optional: true, since: 3 },
-    reason: { rule: text, optional: true, since: 3 },
-    refused: { rule: mentionRefused, optional: true, since: 28 },
+    field: { rule: text, optional: true },
+    reason: { rule: text, optional: true },
+    refused: { rule: mentionRefused, optional: true },
   }),
 )

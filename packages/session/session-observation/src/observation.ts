@@ -8,7 +8,7 @@ import {
   type SessionObservationEnd,
   type SessionObservationFrame,
 } from './frames.ts'
-import { Locator, LOCATE_KINDS, type Located, type LocateResult, type MainCall } from './locate.ts'
+import { Locator, type Located, type LocateResult, type MainCall } from './locate.ts'
 import { PendingWindow } from './pending-window.ts'
 import type { SessionObservationPorts } from './ports.ts'
 import { RefreshBudget } from './refresh-budget.ts'
@@ -105,14 +105,6 @@ function targetOf(stream: Stream): Target | null {
   }
 }
 
-// What the session stands at: a client shows these, and they reach no history read.
-const STANDING_KINDS = [
-  'session.model-selected',
-  'session.mode-changed',
-  'session.archived',
-  'session.unarchived',
-] as const
-
 async function* runFrames(
   signal: AbortSignal,
   first: () => Promise<Step>,
@@ -141,7 +133,6 @@ async function* runFrames(
 export function createSessionObservation<P>(
   ports: SessionObservationPorts<P>,
 ): SessionObservation<P> {
-  const wakers = new Set([...LOCATE_KINDS, ...STANDING_KINDS, ...ports.historyKinds])
   return {
     async open({ access, signal }) {
       const locator = new Locator(access, ports)
@@ -150,10 +141,8 @@ export function createSessionObservation<P>(
       let stream: Stream = { kind: 'none' }
       const unsubscribe = ports.notices(
         { tenant: access.tenant, session: access.session },
-        kinds => {
-          if (!kinds.some(kind => wakers.has(kind))) return
-          locator.note()
-          inbox.push('notice')
+        (revision, kinds) => {
+          if (locator.note(revision, kinds)) inbox.push('notice')
         },
       )
       let closed = false
@@ -192,6 +181,7 @@ export function createSessionObservation<P>(
           revision: view.revision,
           ...call,
           target: stream.kind === 'none' ? null : { projection: 'model-output-v1' },
+          moved: view.moved,
         })
         return frame === null ? [] : [frame]
       }
@@ -365,7 +355,7 @@ export function createSessionObservation<P>(
           subscribe(stream.target)
           return null
         }
-        return located(await locator.locate(), 'interval')
+        return located(await locator.look(), 'interval')
       }
 
       return {

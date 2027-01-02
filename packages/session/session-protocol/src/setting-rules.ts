@@ -31,11 +31,9 @@ const sessionSetting = object({
   },
   locked: { rule: boolean },
   /** What the person is told of it where the session begins. */
-  opening: { rule: anyText, optional: true, since: 36 },
+  opening: { rule: anyText, optional: true },
 })
 const empty = ruleCodec(object({}))
-const since = 33
-
 export const sessionSettingOperations = {
   'list-session-settings': {
     identity: 'login',
@@ -47,7 +45,6 @@ export const sessionSettingOperations = {
       succeeded: ruleCodec(object({ settings: { rule: { kind: 'array', item: sessionSetting } } })),
       'not-found': empty,
     },
-    since,
   },
   /** Sets one of them for this session alone, or with `unset` lets the tenant's value hold again. */
   'set-session-setting': {
@@ -70,6 +67,5 @@ export const sessionSettingOperations = {
       'not-writable': ruleCodec(object({ reason: { rule: literal('locked') } })),
       conflict: empty,
     },
-    since,
   },
 } as const

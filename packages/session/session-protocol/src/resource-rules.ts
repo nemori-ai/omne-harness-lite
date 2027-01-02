@@ -56,15 +56,14 @@ export const resourceSelection = object({
   roots: { rule: { kind: 'array', item: drbRoot } },
   reason: { rule: nullable(text) },
   revision: { rule: anyText },
-  emptied: { rule: boolean, optional: true, since: 24 },
+  emptied: { rule: boolean, optional: true },
   attached: {
     rule: { kind: 'array', item: attachedWorkspace },
     optional: true,
-    since: 24,
   },
-  silent: { rule: { kind: 'array', item: silentMember }, optional: true, since: 24 },
-  held: { rule: { kind: 'array', item: heldMark }, optional: true, since: 27 },
-  unwritable: { rule: unwritable, optional: true, since: 27 },
+  silent: { rule: { kind: 'array', item: silentMember }, optional: true },
+  held: { rule: { kind: 'array', item: heldMark }, optional: true },
+  unwritable: { rule: unwritable, optional: true },
 })
 
 /** The main workspace of a session first. `name`: null when the session did not write one down. */

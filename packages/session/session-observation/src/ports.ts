@@ -1,6 +1,6 @@
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { ModelStreamObservation, ModelStreamReferences } from '@omne-harness/model-contract'
-import type { SessionHistory, SessionId } from '@omne-harness/session-contract'
+import type { SessionHistory, SessionId, SessionRevision } from '@omne-harness/session-contract'
 
 export type ObservationRefreshPolicy = Readonly<{
   interval: number
@@ -42,7 +42,7 @@ export type SessionObservationPorts<P> = Readonly<{
   observer: ModelStreamObservation<P>
   notices: (
     target: Readonly<{ tenant: TenantId; session: SessionId }>,
-    onCommit: (kinds: readonly string[]) => void,
+    onCommit: (revision: SessionRevision, kinds: readonly string[]) => void,
   ) => () => void
   wait: (milliseconds: number, signal: AbortSignal) => Promise<'elapsed' | 'cancelled'>
   policy: ObservationRefreshPolicy

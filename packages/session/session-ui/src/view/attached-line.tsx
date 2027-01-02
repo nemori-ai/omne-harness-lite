@@ -45,6 +45,7 @@ import { sessionComposerWorkspace } from '../parts.ts'
 import { ChipRow } from './attached-chips.tsx'
 import { ComposerKeysContext } from './composer.tsx'
 import { LeftRunning } from './left-running.tsx'
+import { usePaced, useReadAgain, type LogPoint } from './paced.ts'
 import { PlaceNotice, PlacePopover, usePlaceAttempt, type PlacePicking } from './place-picker.tsx'
 import { NO_COPIES_TOLD, useCopiesTold } from './use-copies-told.ts'
 import { useOffered } from './use-offered.ts'
@@ -52,6 +53,8 @@ import { useOffered } from './use-offered.ts'
 const NO_CHOICES = '现在没有能选的工作区'
 const NOT_READ_YET = '还没读出挂着的是哪几个'
 const ONE_MORE = '再挂一个工作区'
+
+const FOLDER_LOOK_MS = 10_000
 
 const EFFECTS = ['目录、文件范围和 AGENTS.md 从下一步起', 'Skill 等能力从下一轮起']
 const RUNNING = '已经发出的动作在原来的目录做完'
@@ -70,7 +73,7 @@ function useDrbTitle(store: WorkspaceSelectionStore, tenant: string, drb: string
 
 /** What the line is drawn by. `shut`: why it can only be looked at, for a person; null while it can be changed. */
 export type AttachedNow = Readonly<{
-  revision: string | null
+  log: LogPoint
   shut: string | null
   running: boolean
   inLine: InLine
@@ -89,14 +92,13 @@ type LineProps = PlacePicking &
     copies?: Reader<CopiesTold>
   }>
 
-function useSelection({
-  store,
-  changes,
-  tenant,
-  session,
-  revision,
-}: LineProps): WorkspaceSelectionView {
-  useEffect(() => store.refresh(tenant, session), [store, tenant, session, revision])
+function useSelection({ store, changes, tenant, session, log }: LineProps): WorkspaceSelectionView {
+  const hasFailed = [store.read(tenant, session), store.here(tenant, session)].some(
+    ({ kind }) => kind === 'unreadable',
+  )
+  const movedAt = useReadAgain(log, 'places', hasFailed)
+  const folderLookedAt = usePaced(log.revision, FOLDER_LOOK_MS)
+  useEffect(() => store.refresh(tenant, session), [store, tenant, session, movedAt, folderLookedAt])
   const subscribe = useCallback(
     (listener: () => void) =>
       store.subscribe(tenant, session, () => {

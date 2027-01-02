@@ -583,6 +583,7 @@ export {
   type SourceRequestIdentities,
 } from './source-requests.ts'
 export { INPUT_FATE_KINDS, foldInputFate, type InputFate } from './input-fate.ts'
+export { SESSION_READINGS, movedReadings, type SessionReading } from './moved-readings.ts'
 export {
   PENDING_PAGE_LIMIT,
   PENDING_PREVIEW_CHARS,

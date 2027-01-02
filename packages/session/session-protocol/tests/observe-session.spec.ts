@@ -11,16 +11,17 @@ const attempts = {
   last: { cause: 'upstream-unavailable', upstreamStatus: '503' },
   notBefore: '2026-11-17T00:00:01.000Z',
 }
-const running = { kind: 'state', run: 'run-1', revision: '12', phase: 'running', target }
+const moved = { model: '1', mode: '1', places: '3', queue: '12', calls: '9' }
+const running = { kind: 'state', run: 'run-1', revision: '12', phase: 'running', target, moved }
 const frames = [
   [
     'state, nothing running',
-    { kind: 'state', run: null, revision: '0', phase: null, target: null },
+    { kind: 'state', run: null, revision: '0', phase: null, target: null, moved },
   ],
   ['state, a run', running],
   [
     'state, a run, no phase',
-    { kind: 'state', run: 'run-1', revision: '12', phase: null, target: null },
+    { kind: 'state', run: 'run-1', revision: '12', phase: null, target: null, moved },
   ],
   ['state, a run on its second dispatch', { ...running, attempts }],
   [
@@ -49,8 +50,10 @@ const frames = [
 
 const badFrames = [
   ['unknown kind', { kind: 'ended', reason: 'refresh-exhausted' }],
-  ['state without revision', { kind: 'state', run: null, phase: null, target: null }],
-  ['state with empty run', { kind: 'state', run: '', revision: '1', phase: null, target: null }],
+  ['state without revision', { ...running, revision: undefined }],
+  ['state with empty run', { ...running, run: '' }],
+  ['state that does not say what moved', { ...running, moved: undefined }],
+  ['state silent on one reading', { ...running, moved: { ...moved, queue: undefined } }],
   ['state with a null dispatch progress', { ...running, attempts: null }],
   ['state with a negative count', { ...running, attempts: { ...attempts, made: -1 } }],
   [

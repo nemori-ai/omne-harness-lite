@@ -5,7 +5,7 @@ import type { ComponentProps } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createFakeClient } from './fixtures/fake-client.ts'
-import { listed, listPage, page } from './fixtures/frames.ts'
+import { listed, listPage, page, stateFrame } from './fixtures/frames.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
 import { type } from './fixtures/words.ts'
 import { providedOn } from '@omne-harness/shell-contract/testing'
@@ -889,9 +889,7 @@ it('头部与输入框下沿跟着会话的修订号重读：谁改的都一样�
   const before = shown()
   const observation = fake.observations[0]
   if (observation === undefined) throw new Error('no observation')
-  act(() =>
-    observation.push({ kind: 'state', run: null, revision: '2', phase: null, target: null }),
-  )
+  act(() => observation.push(stateFrame(null, '2')))
   await settle()
   await answerAll(SHOP, 'anthropic/claude-y', 'bypass-permissions', '2')
   expect({ before, after: shown() }).toEqual({

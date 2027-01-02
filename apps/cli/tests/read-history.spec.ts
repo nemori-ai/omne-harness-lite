@@ -259,7 +259,7 @@ describe('read-history', () => {
 
     it('shows a page request that carries direction or pageBytes as protocol-rejected (control of the service model)', async () => {
       const service = await serve(historyService(pages))
-      const answer = await fetch(`${service.origin}/api/session/v2/read-history`, {
+      const answer = await fetch(`${service.origin}/api/session/v3/read-history`, {
         method: 'POST',
         headers: { 'omne-message-id': 'm' },
         body: JSON.stringify({
@@ -282,7 +282,7 @@ describe('read-history', () => {
       const result = await cli(['read-history', '--session', sessionId, '--json'])
       expect(result.code).toBe(0)
       const [sent] = reads(service)
-      expect(sent?.path).toBe('/api/session/v2/read-history')
+      expect(sent?.path).toBe('/api/session/v3/read-history')
       expect(sent?.headers['authorization']).toBe(`Bearer ${issuedProof}`)
       expect(sent?.headers['omne-acting-tenant']).toBeUndefined()
       expect(bodyOf(sent)['tenant']).toBe(otherTenantText)

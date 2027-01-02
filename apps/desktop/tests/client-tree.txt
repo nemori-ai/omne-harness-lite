@@ -275,8 +275,8 @@ system
           served:schedule/v3#1  [effective]
         session-diagnostics/v4
           served:session-diagnostics/v4#1  [effective]
-        session/v2
-          served:session/v2#1  [effective]
+        session/v3
+          served:session/v3#1  [effective]
         slash-command/v1
           served:slash-command/v1#1  [effective]
         tool/v1

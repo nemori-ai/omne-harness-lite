@@ -341,7 +341,7 @@ describe('the serve process with the release', () => {
         'plugin/v1',
         'schedule/v3',
         'session-diagnostics/v4',
-        'session/v2',
+        'session/v3',
         'slash-command/v1',
         'tool/v1',
         'usage/v1',

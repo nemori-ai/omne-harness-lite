@@ -1,5 +1,6 @@
 import { decodeModelInvocationRef, type ModelInvocationRef } from '@omne-harness/model-contract'
 import {
+  movedReadings,
   readCallRegistration,
   readRunBoundary,
   type EntryId,
@@ -10,6 +11,7 @@ import {
   type SessionFailure,
   type SessionRevision,
 } from '@omne-harness/session-contract'
+import { Movements, type MovedAt } from './moved-at.ts'
 import type { SessionObservationPorts } from './ports.ts'
 
 const RUN_KINDS = ['run.started', 'run.terminal'] as const
@@ -24,7 +26,9 @@ export type Located = Readonly<{
   revision: SessionRevision
   run: RunId | null
   main: MainCall | null
+  moved: MovedAt
 }>
+type Place = Omit<Located, 'moved'>
 
 export type LocateResult =
   | Readonly<{ kind: 'located'; view: Located; transient?: true }>
@@ -34,7 +38,7 @@ export type LocateResult =
 type Read = Awaited<ReturnType<SessionObservationPorts<unknown>['history']['begin']>>
 
 type Failed = Readonly<{ failure: SessionFailure; face: 'begin' | 'since' | 'next' }>
-type Scanned = Readonly<{ ok: Located }> | Failed
+type Scanned = Readonly<{ ok: Place }> | Failed
 type Swept =
   | Readonly<{ ok: Readonly<{ scan: BackwardScan; revision: SessionRevision; whole: boolean }> }>
   | Failed
@@ -82,16 +86,26 @@ export class Locator<P> {
   #after: EntryId | null = null
   #run: RunId | null = null
   #open = false
-  #view: Located | undefined
+  #view: Place | undefined
   #pending = false
+  readonly #wakers: ReadonlySet<string>
+  readonly #movements = new Movements()
 
   constructor(access: SessionAccess<P>, ports: SessionObservationPorts<P>) {
     this.#access = access
     this.#ports = ports
+    // The lifecycle of the session is on show too, and no history read tells it.
+    const lifecycle = ['session.archived', 'session.unarchived']
+    this.#wakers = new Set([...LOCATE_KINDS, ...lifecycle, ...ports.historyKinds])
   }
 
-  note(): void {
+  /** Hears of a commit; false when nothing that is shown follows from it. */
+  note(revision: SessionRevision, kinds: readonly string[]): boolean {
+    this.#movements.heard(revision, kinds)
+    if (!kinds.some(kind => this.#wakers.has(kind)) && movedReadings(kinds).length === 0)
+      return false
     this.#pending = true
+    return true
   }
 
   take(): boolean {
@@ -104,23 +118,36 @@ export class Locator<P> {
     const read = await this.#backward()
     if ('failure' in read)
       return { kind: read.failure.kind === 'unavailable' ? 'unavailable' : 'denied' }
-    return { kind: 'located', view: read.ok }
+    this.#movements.seen(read.ok.revision)
+    return { kind: 'located', view: this.#told(read.ok) }
+  }
+
+  /** Locates with no notice to follow: what the log moved on by, nobody told of. */
+  async look(): Promise<LocateResult> {
+    const result = await this.locate()
+    if (result.kind !== 'located') return result
+    this.#movements.seen(result.view.revision)
+    return { ...result, view: this.#told(result.view) }
+  }
+
+  #told(place: Place): Located {
+    return { ...place, moved: this.#movements.at }
   }
 
   async locate(): Promise<LocateResult> {
     const view = this.#view
     if (view === undefined) throw new Error('locate before open')
     const read = this.#after === null ? await this.#backward() : await this.#forward(this.#after)
-    if ('ok' in read) return { kind: 'located', view: read.ok }
+    if ('ok' in read) return { kind: 'located', view: this.#told(read.ok) }
     switch (read.failure.kind) {
       case 'denied':
         return { kind: 'denied' }
       case 'invalid':
         if (read.face === 'begin') return { kind: 'unavailable' }
         this.#after = null
-        return { kind: 'located', view, transient: true }
+        return { kind: 'located', view: this.#told(view), transient: true }
       case 'unavailable':
-        return { kind: 'located', view, transient: true }
+        return { kind: 'located', view: this.#told(view), transient: true }
       default:
         return { kind: 'unavailable' }
     }
@@ -204,7 +231,7 @@ export class Locator<P> {
     return page.exhausted || page.next === null
   }
 
-  #settle(revision: SessionRevision, main: MainCall | null): Located {
+  #settle(revision: SessionRevision, main: MainCall | null): Place {
     this.#view = { revision, run: this.#open ? this.#run : null, main }
     return this.#view
   }

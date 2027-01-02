@@ -17,6 +17,13 @@ const FRAMES: readonly SessionObservationFrame[] = [
     phase: 'streaming',
     attempts: null,
     target: { projection: 'model-output-v1' },
+    moved: {
+      model: '1' as SessionRevision,
+      mode: '1' as SessionRevision,
+      places: '3' as SessionRevision,
+      queue: '7' as SessionRevision,
+      calls: '6' as SessionRevision,
+    },
   },
   {
     kind: 'snapshot',

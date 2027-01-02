@@ -88,8 +88,9 @@ import { useGatheredItems, useGatheredSlot } from './use-gathered.ts'
 import { WayToEnd } from './way-to-end.tsx'
 import type { AttachedNow } from './attached-line.tsx'
 import { Composer } from './composer.tsx'
-import { HeadingFoldContext, HeadingRevisionContext, useHeadingFold } from './heading-fold.tsx'
+import { HeadingFoldContext, HeadingLogContext, useHeadingFold } from './heading-fold.tsx'
 import { SessionMore } from './session-more.tsx'
+import { useLogPoint, type LogPoint } from './paced.ts'
 import type { QueueReads } from './session-work.tsx'
 import type { SessionVerbsAt } from './session-verbs.tsx'
 import { NativeCall, useCallFace } from './call-places.tsx'
@@ -255,8 +256,8 @@ type Parts = Readonly<{
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
   gathering: Gathering | undefined
   reply: (session: string, run: string) => ReactNode
-  work: (session: string, revision: string | null, reads: QueueReads) => ReactNode
-  queue: (session: string, revision: string | null, inLine: InLine) => ReactNode
+  work: (session: string, log: LogPoint, reads: QueueReads) => ReactNode
+  queue: (session: string, log: LogPoint, inLine: InLine) => ReactNode
   waitingCalls: WaitingCalls | undefined
   attached: (session: string, now: AttachedNow) => ReactNode
   placeless: (refused: Placeless, driver: SessionDriver) => ReactNode
@@ -313,6 +314,7 @@ function Page({
   const viewer = useGiven(parts.preview.viewer)
   const outOfTouch = useBackInTouch(driver)
   const history = useOpenHistory(state)
+  const log = useLogPoint(state)
   if (state.kind === 'none')
     return (
       <div className="omne-session-page" data-empty="" ref={setPage}>
@@ -338,9 +340,9 @@ function Page({
       <div className="omne-session-bar-end" ref={fold.end}>
         {known === null ? null : <OpenPreview />}
         <HeadingFoldContext.Provider value={fold.bar}>
-          <HeadingRevisionContext.Provider value={state.kind === 'open' ? state.revision : null}>
+          <HeadingLogContext.Provider value={log}>
             {open === null ? null : heading(open)}
-          </HeadingRevisionContext.Provider>
+          </HeadingLogContext.Provider>
         </HeadingFoldContext.Provider>
         {known === null ? null : (
           <SessionMore
@@ -554,9 +556,10 @@ function OpenSession({
   )
   const { session } = state
   const point = useReadsPoint(state)
+  const log = useLogPoint(state)
   const frozen = useFrozen(state, driver)
   const workspaces = attached(session, {
-    revision: state.revision,
+    log,
     shut: shut ? '会话已归档' : frozen ? '会话已冻结' : null,
     running,
     inLine: reads.inLine,
@@ -604,7 +607,7 @@ function OpenSession({
                       waiting={state.waiting}
                       driver={driver}
                       dock={dock(state.session)}
-                      queue={queue(state.session, state.revision, reads.inLine)}
+                      queue={queue(state.session, log, reads.inLine)}
                       failure={cause =>
                         failure({
                           session: state.session,
@@ -614,9 +617,7 @@ function OpenSession({
                         })
                       }
                     />
-                    {state.waiting.fact.kind === 'waiting'
-                      ? null
-                      : work(state.session, state.revision, reads)}
+                    {state.waiting.fact.kind === 'waiting' ? null : work(state.session, log, reads)}
                     {shut ? null : opening(state.session, !isUnbegun(state))}
                     <div className="omne-call-deck">
                       {bar}

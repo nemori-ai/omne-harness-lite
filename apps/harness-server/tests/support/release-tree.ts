@@ -873,7 +873,7 @@ export type ReleaseTreeOptions = Readonly<{
   observationLocatePages?: number
   compactionProvider?: ContextCompactionRowInput
   compactionTriggerPercent?: string
-  /** History kinds read through session/v2 besides the five every tree reads. */
+  /** History kinds read through session/v3 besides the five every tree reads. */
   extraHistoryKinds?: readonly string[]
   /** Runs while no service is up, before the service of each run starts on the same state. */
   beforeRun?: (run: number, storageRoot: string) => Promise<void>

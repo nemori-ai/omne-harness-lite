@@ -4,7 +4,7 @@ import {
   modelStreamObservationKey,
   modelStreamReferencesKey,
 } from '@omne-harness/model-cordis-contract/cordis'
-import type { SessionId } from '@omne-harness/session-contract'
+import type { SessionId, SessionRevision } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import { createSessionObservation, type SessionObservation } from './observation.ts'
 import {
@@ -47,7 +47,7 @@ export type SessionObservationConfig = Readonly<{
 type Listener = Readonly<{
   tenant: TenantId
   session: SessionId
-  onCommit: (kinds: readonly string[]) => void
+  onCommit: (revision: SessionRevision, kinds: readonly string[]) => void
 }>
 
 function wait(milliseconds: number, signal: AbortSignal): Promise<'elapsed' | 'cancelled'> {
@@ -75,10 +75,10 @@ class SessionObservationProvider<P> extends SessionObservationService<P> {
   ) {
     super(ctx)
     const listeners = new Set<Listener>()
-    ctx.on('session-cordis-contract/committed', (tenant, session, _revision, _source, kinds) => {
+    ctx.on('session-cordis-contract/committed', (tenant, session, revision, _source, kinds) => {
       for (const listener of listeners)
         if (listener.session === session && tenantEquals(listener.tenant, tenant))
-          listener.onCommit(kinds)
+          listener.onCommit(revision, kinds)
     })
     const logger = ctx.logger('session-observation')
     const ports: SessionObservationPorts<P> = {

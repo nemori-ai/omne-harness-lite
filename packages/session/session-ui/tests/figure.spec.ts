@@ -16,6 +16,7 @@ import { NO_WAITING } from '../src/model/waiting.ts'
 import {
   assistantEntry,
   messageEntry,
+  movedAt,
   plainEntry,
   toolCallBlock,
   toolResultEntry,
@@ -34,6 +35,7 @@ function open(content: Content, run: Run = RUNNING, session = 'ses_a'): Open {
     history: { reading: null, issued: 1, again: false, failure: null },
     older: NO_OLDER,
     revision: '1',
+    moved: movedAt('1'),
     openedThrough: '1',
     content,
     inputs: [],

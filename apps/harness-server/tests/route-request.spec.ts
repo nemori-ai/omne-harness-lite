@@ -122,9 +122,9 @@ describe('the unit a route key names', () => {
 
 describe('the operations of a protocol that start a session', () => {
   it('are the commits whose body names no session and whose success names one', () => {
-    expect(startsOf(sessionProtocol)).toContain('session/v2/create-session')
-    expect(startsOf(sessionProtocol)).not.toContain('session/v2/query-create-session')
-    expect(startsOf(sessionProtocol)).not.toContain('session/v2/send-input')
+    expect(startsOf(sessionProtocol)).toContain('session/v3/create-session')
+    expect(startsOf(sessionProtocol)).not.toContain('session/v3/query-create-session')
+    expect(startsOf(sessionProtocol)).not.toContain('session/v3/send-input')
   })
 
   it('are none in a protocol whose successes name no session', () => {
@@ -134,11 +134,11 @@ describe('the operations of a protocol that start a session', () => {
 
 describe('the declarations a mounted protocol gives', () => {
   const routes = () => routesOf(sessionProtocol)
-  const at = (name: string) => routes().find(route => route.address === `session/v2/${name}`)
+  const at = (name: string) => routes().find(route => route.address === `session/v3/${name}`)
 
   it('routes every operation whose body names a session under that session', () => {
     expect(at('send-input')).toEqual({
-      address: 'session/v2/send-input',
+      address: 'session/v3/send-input',
       field: 'session',
       tenantField: 'tenant',
       commits: true,
@@ -150,12 +150,12 @@ describe('the declarations a mounted protocol gives', () => {
 
   it('routes an observation by the session its open names, at the address the entry serves it under', () => {
     expect(at('observe-session')).toEqual({
-      address: 'session/v2/observe-session',
+      address: 'session/v3/observe-session',
       field: 'session',
       tenantField: 'tenant',
       commits: false,
     })
-    expect(addressOf('/api/session/v2/observe-session')).toBe('session/v2/observe-session')
+    expect(addressOf('/api/session/v3/observe-session')).toBe('session/v3/observe-session')
   })
 
   it('declares only addresses of the one shape the entry serves: protocol, major, one name', () => {

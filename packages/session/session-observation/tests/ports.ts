@@ -1,18 +1,20 @@
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import { decodeModelInvocationRef, type ModelInvocationRef } from '@omne-harness/model-contract'
-import type {
-  EntryId,
-  HistoryEntry,
-  HistoryPage,
-  SessionAccess,
-  SessionFailure,
-  SessionId,
-  SessionRevision,
+import {
+  SESSION_READINGS,
+  type EntryId,
+  type HistoryEntry,
+  type HistoryPage,
+  type SessionAccess,
+  type SessionFailure,
+  type SessionId,
+  type SessionRevision,
 } from '@omne-harness/session-contract'
 import {
   DEFAULT_OBSERVATION_REFRESH_POLICY,
   type ObservationDiagnostic,
   type ObservationRefreshPolicy,
+  type SessionObservationFrame,
   type SessionObservationPorts,
 } from '../src/index.ts'
 
@@ -244,10 +246,15 @@ export class FakeClock {
 }
 
 export class FakeNotices {
-  readonly #listeners = new Set<(kinds: readonly string[]) => void>()
+  readonly #listeners = new Set<Parameters<SessionObservationPorts<string>['notices']>[1]>()
+  readonly #log: FakeLog
   subscriptions = 0
   unsubscriptions = 0
   readonly targets: unknown[] = []
+
+  constructor(log: FakeLog) {
+    this.#log = log
+  }
 
   port: SessionObservationPorts<string>['notices'] = (target, onCommit) => {
     this.subscriptions += 1
@@ -264,7 +271,7 @@ export class FakeNotices {
   }
 
   commit(...kinds: string[]): void {
-    for (const listener of this.#listeners) listener(kinds)
+    for (const listener of this.#listeners) listener(this.#log.revision, kinds)
   }
 }
 
@@ -472,7 +479,7 @@ export function world(
   locatePages = 4,
 ): World {
   const clock = new FakeClock()
-  const notices = new FakeNotices()
+  const notices = new FakeNotices(log)
   const model = new FakeModel()
   const diagnostics: ObservationDiagnostic[] = []
   const ports: SessionObservationPorts<string> = {
@@ -489,6 +496,13 @@ export function world(
   }
   return { log, clock, notices, model, diagnostics, ports }
 }
+
+type MovedAt = Extract<SessionObservationFrame, { kind: 'state' }>['moved']
+
+export const movedAt = (revision: string, other: Partial<Record<keyof MovedAt, string>> = {}) =>
+  Object.fromEntries(
+    SESSION_READINGS.map(reading => [reading, other[reading] ?? revision]),
+  ) as MovedAt
 
 export async function settle(): Promise<void> {
   for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve))

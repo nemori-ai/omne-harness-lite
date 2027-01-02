@@ -9,8 +9,6 @@ const denial = object({
   target: { rule: text, optional: true },
 })
 const empty = ruleCodec(object({}))
-const since = 39
-
 export const sessionDenialOperations = {
   'list-session-denials': {
     identity: 'login',
@@ -22,7 +20,6 @@ export const sessionDenialOperations = {
       succeeded: ruleCodec(object({ denials: { rule: { kind: 'array', item: denial } } })),
       'not-found': empty,
     },
-    since,
   },
   /** Takes one of them back: the gate is judged for this session as for any other again. */
   'lift-session-denial': {
@@ -44,6 +41,5 @@ export const sessionDenialOperations = {
       'not-found': empty,
       conflict: empty,
     },
-    since,
   },
 } as const

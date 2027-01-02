@@ -4,22 +4,26 @@ import { refused } from '../model/notices.ts'
 import type { SessionWorkStore } from '../model/session-work.ts'
 import type { InLine } from '../model/waiting-words.ts'
 import { sessionQueue } from '../parts.ts'
-import { REREAD_EVERY_MS, usePaced } from './paced.ts'
+import { useReadAgain, type LogPoint } from './paced.ts'
 import { TakenBackNote, WaitingWords, type LineOf } from './waiting-list.tsx'
 
 const because = (outcome: string): string =>
   outcome === 'unavailable' ? '连不上服务。' : refused(outcome, '').text
 
-function useSessionWork(store: SessionWorkStore, tenant: string, session: string, at: unknown) {
+function useSessionWork(store: SessionWorkStore, tenant: string, session: string, log: LogPoint) {
   const subscribe = useCallback(
     (listener: () => void) => store.subscribe(tenant, session, listener),
     [store, tenant, session],
   )
   const work = useSyncExternalStore(subscribe, () => store.read(tenant, session))
-  const paced = usePaced(at, REREAD_EVERY_MS)
+  const queue = useReadAgain(log, 'queue', work.pending.kind === 'unreadable')
+  const calls = useReadAgain(log, 'calls', work.calls.kind === 'unreadable')
   useEffect(() => {
-    void store.refresh(tenant, session)
-  }, [store, tenant, session, paced])
+    void store.readQueue(tenant, session)
+  }, [store, tenant, session, queue])
+  useEffect(() => {
+    void store.readCalls(tenant, session)
+  }, [store, tenant, session, calls])
   return work
 }
 
@@ -30,8 +34,7 @@ const SHOWN = 2
 
 type WorkProps = LineOf &
   Readonly<{
-    /** The log position last seen; each new one reads again. */
-    revision: string | null
+    log: LogPoint
   }>
 
 /** What the log says of the input accepted at a position: its words while it waits in line, and that the session was put in another workspace since. */
@@ -41,8 +44,8 @@ export type QueueReads = Readonly<{
 }>
 
 /** The words a person sent while a run was underway that no run took yet: the first ones written out, the rest behind a fold. */
-export function SessionWork({ revision, movedSince, ...line }: WorkProps & QueueReads) {
-  const { pending, note } = useSessionWork(line.store, line.tenant, line.session, revision)
+export function SessionWork({ log, movedSince, ...line }: WorkProps & QueueReads) {
+  const { pending, note } = useSessionWork(line.store, line.tenant, line.session, log)
   const items =
     pending.kind === 'read'
       ? pending.items.filter(
@@ -78,8 +81,8 @@ export function SessionWork({ revision, movedSince, ...line }: WorkProps & Queue
 }
 
 /** The same inputs as a bare list, for a place that says how many there are itself: a failed run's notice. */
-export function QueuedInputs({ revision, ...line }: WorkProps) {
-  const { pending } = useSessionWork(line.store, line.tenant, line.session, revision)
+export function QueuedInputs({ log, ...line }: WorkProps) {
+  const { pending } = useSessionWork(line.store, line.tenant, line.session, log)
   switch (pending.kind) {
     case 'unread':
       return null

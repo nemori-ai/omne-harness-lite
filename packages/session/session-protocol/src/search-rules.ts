@@ -23,7 +23,7 @@ const SEARCH_PARTS = ['words', 'thinking', 'call'] as const
 const searchHistory = object({
   tenant: { rule: tenant },
   sessions: { rule: nullable({ kind: 'array', item: session, max: 64 }), optional: true },
-  segment: { rule: { kind: 'positive-integer' }, optional: true, since: 32 },
+  segment: { rule: { kind: 'positive-integer' }, optional: true },
   archived: { rule: literal('unarchived', 'archived', 'all'), optional: true },
   from: { rule: nullable(instant), optional: true },
   to: { rule: nullable(instant), optional: true },
@@ -32,9 +32,8 @@ const searchHistory = object({
   parts: {
     rule: { kind: 'array', item: literal(...SEARCH_PARTS), max: 3 },
     optional: true,
-    since: 34,
   },
-  workspace: { rule: nullable(text), optional: true, since: 34 },
+  workspace: { rule: nullable(text), optional: true },
   content: {
     rule: {
       kind: 'one-of',
@@ -53,20 +52,20 @@ const searchHistory = object({
     },
   },
   // The literals are the asker's own words: the messages closest to them, on one page.
-  closest: { rule: boolean, optional: true, since: 35 },
-  elsewhere: { rule: { kind: 'array', item: anyText, max: 64 }, optional: true, since: 37 },
-  said: { rule: { kind: 'array', item: anyText, max: 32 }, optional: true, since: 38 },
+  closest: { rule: boolean, optional: true },
+  elsewhere: { rule: { kind: 'array', item: anyText, max: 64 }, optional: true },
+  said: { rule: { kind: 'array', item: anyText, max: 32 }, optional: true },
   // Asks for the first ones in the order of a model that reads them, where a page says it is offered.
-  reread: { rule: boolean, optional: true, since: 38 },
+  reread: { rule: boolean, optional: true },
   cursor: { rule: nullable(text) },
   limit: { rule: { kind: 'positive-integer' }, optional: true },
 })
 const searchHit = object({
   session: { rule: session },
-  segment: { rule: { kind: 'positive-integer' }, optional: true, since: 32 },
+  segment: { rule: { kind: 'positive-integer' }, optional: true },
   position: { rule: text },
   kind: { rule: literal(...SEARCHABLE_KINDS) },
-  part: { rule: literal(...SEARCH_PARTS), optional: true, since: 34 },
+  part: { rule: literal(...SEARCH_PARTS), optional: true },
   at: { rule: nullable(instant) },
   snippet: {
     rule: object({
@@ -79,23 +78,22 @@ const searchHit = object({
           item: object({ match: { rule: anyText }, after: { rule: anyText } }),
         },
         optional: true,
-        since: 35,
       },
     }),
   },
-  title: { rule: nullable(anyText), optional: true, since: 35 },
-  archived: { rule: boolean, optional: true, since: 35 },
+  title: { rule: nullable(anyText), optional: true },
+  archived: { rule: boolean, optional: true },
 })
 const searchPage = object({
   hits: { rule: { kind: 'array', item: searchHit } },
   next: { rule: nullable(text) },
   complete: { rule: boolean },
   // Of a search for the closest: the words no message holds.
-  nowhere: { rule: { kind: 'array', item: anyText }, optional: true, since: 35 },
-  meaning: { rule: literal('preparing', 'failed'), optional: true, since: 38 },
-  reread: { rule: literal('offered', 'done', 'failed'), optional: true, since: 38 },
+  nowhere: { rule: { kind: 'array', item: anyText }, optional: true },
+  meaning: { rule: literal('preparing', 'failed'), optional: true },
+  reread: { rule: literal('offered', 'done', 'failed'), optional: true },
   // Sessions left out of a search in one workspace: which ones they have attached is not known.
-  unplaced: { rule: { kind: 'count' }, optional: true, since: 34 },
+  unplaced: { rule: { kind: 'count' }, optional: true },
   incomplete: {
     rule: nullable(
       object({
@@ -114,7 +112,7 @@ const rewordSearch = object({ tenant: { rule: tenant }, text: { rule: text } })
 // None: this deployment asks no model for them, or it had nothing to add.
 const searchWords = object({
   words: { rule: { kind: 'array', item: anyText } },
-  said: { rule: { kind: 'array', item: anyText }, optional: true, since: 38 },
+  said: { rule: { kind: 'array', item: anyText }, optional: true },
 })
 const searchInvalid = object({
   field: { rule: literal('query', 'cursor', 'limit') },
@@ -143,6 +141,5 @@ export const searchReads = {
     ...searchRead,
     body: ruleCodec(rewordSearch),
     outcomes: { succeeded: ruleCodec(searchWords) },
-    since: 37,
   },
 } as const

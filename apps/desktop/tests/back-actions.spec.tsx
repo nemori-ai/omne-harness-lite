@@ -159,7 +159,14 @@ const sessionClient = (asked: string[]) =>
       }),
       observe: {
         'observe-session': waitingStream([
-          { kind: 'state', run: null, revision: '1', phase: null, target: null },
+          {
+            kind: 'state',
+            run: null,
+            revision: '1',
+            phase: null,
+            target: null,
+            moved: { model: '1', mode: '1', places: '1', queue: '1', calls: '1' },
+          },
         ]),
       },
     },

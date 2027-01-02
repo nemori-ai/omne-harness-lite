@@ -1,48 +1,10 @@
 {
   "digests": {
-    "1": "sha256:00c8e6d78f0c1932a55c3cb7931c1e37dc6e1b5af2067d4be089376353484e2c",
-    "2": "sha256:10adc1f4057b731eba99ef27dda6f9f96e5c6cb3da0e5d50844f3cd52bc1b925",
-    "3": "sha256:bcc9ebc446faae0c4e5f830ab224304bc0dee1c980f9a5afc85cef91ed16a62b",
-    "4": "sha256:8bedaff4fc03f529c207f569036278fb7c6f84356234531f52e2c4e0eb222cf4",
-    "5": "sha256:015d313e983b399c4a6be2cd3cc750e49f1150b801be233484b215f4830fb00b",
-    "6": "sha256:8e1be8c5385e96cb1872b5f46700526f8e1977f041b0d768e6195759e357ba65",
-    "7": "sha256:210f87d824b71f10b1649ac90ba8a9d1a06e69ee899ecb97c2f3c9dd3bb29762",
-    "8": "sha256:d1adb492a0104a682793df828961ffdcb54a065243518edea53952e7a7b848b2",
-    "9": "sha256:66cd3b55cc2788d112c4b07d1b804f45fa46b878a40aed6e99ecbe0fa0691238",
-    "10": "sha256:3260fbed98022c316da30693b67192449dc18aeb3c8e169e9c4237c1a46ba2a2",
-    "11": "sha256:ccdc2a438e958deea463e2eefafc3eedc77d44f88af8fee4168e2de12dd42865",
-    "12": "sha256:770d6d7c261f12d9df69f52db9865ae4f60e2218eb98a2ed2ed149cc43de22d2",
-    "13": "sha256:6392957f4592f7e5965bd5edcc9ecc34ddf8f45fc76a9cc13a95c1e815d0e93e",
-    "14": "sha256:863040524fef65333522624186b59021ab07bfb285a2dded6f2be568026b6755",
-    "15": "sha256:63d84195d785a583759d42ce149452657de751b97e2c04ec33cbe97c7ed59d49",
-    "16": "sha256:d19e7caba9792f5290c313d84ba2d2a007b6795b75bcbefa81dba350b5dca170",
-    "17": "sha256:399ce4aee9cfbde9a74329161d7952b3c2adc69b7317510508cbca2e58282c64",
-    "18": "sha256:9e3751c00940c4a517bb789fcb47b2624979dca9660774e2503a53a9b2962286",
-    "19": "sha256:d22ca8cb92d6d3238d309424e4276b8381a63210ab83a1efe78797a1e8630fbb",
-    "20": "sha256:3f26348a34f54d03393350539d7b2469b7cf98ea0e32dbc11898b25f14643bbb",
-    "21": "sha256:d987c29ae1c34b23de16ea5202f339dfade17c03570647550d6e5f6c84a8f0ef",
-    "22": "sha256:889348a899d384df990c6495d19d97f98e1235993f4c6e8d1a94eb9801ae71be",
-    "23": "sha256:f85c8065ddefbc216bf997e16e40fa6f0716d2d831bb89022a2c338e219c52cb",
-    "24": "sha256:7d74b666697b7892d1110f514ea339bfa85266986e1b441dc0eef0f1f4cf7dc7",
-    "25": "sha256:7d74b666697b7892d1110f514ea339bfa85266986e1b441dc0eef0f1f4cf7dc7",
-    "26": "sha256:7cd9049944e77b482feb04e8c6599e7dc5388e11ecf09baefb39a4f1bb422ad5",
-    "27": "sha256:0613926441466f05316390cb1b534d545d9cbd84db812e057d61d7883f7eb987",
-    "28": "sha256:078e37ebd89c9971366bcf4e3cc9186fa21d07bc92072f13bd3cfda49630927a",
-    "29": "sha256:1cca4bde89f076825f3f0b608026d650ec808a35e2624b0d9b28aa7c8637b179",
-    "30": "sha256:10ef492b424b2e6f1d375e90ec1854e634f68e91fd634605cb6cb7fc85f55315",
-    "31": "sha256:9e164431371e265c3354eba992f6e4ad4f7d5f3cc28cd369ce7671cc7208ad1e",
-    "32": "sha256:0f53f31698fe3ecb3fc694f5b7197815eccfec53c127db2ad66159de3f374e9b",
-    "33": "sha256:911f62580a04a5df6c355c5c1b3e60193fefcdde32b0e932138408125f88f982",
-    "34": "sha256:7185a3ee62f0790d299aa7be3ed4ca7934cd13b000c36a37d49a1e378cc96188",
-    "35": "sha256:b277cade4625a898225cb07eabd2431506b90ffa19ddcebe41a1a0b51b508517",
-    "36": "sha256:05588a2ee12dbda164a7513e8400cf35ed9684719cb28a9773fed4a39be2d2c7",
-    "37": "sha256:7137ea89bff54efd9c27f4a7882b1df419268d88d1c655dd25aefafaab924e6a",
-    "38": "sha256:852eb8d7fc820ad3febb9476361b740340e5b6e318eb400693b8442a45edfcf4",
-    "39": "sha256:97290d92dd176c1877c380b34d5763c8be37256c69556b08b07f492b29e5518e"
+    "1": "sha256:77167c2fcfeab94c02ddad9124dfe21257ef858fa9c7393c9472b6d556682504"
   },
-  "major": 2,
+  "major": 3,
   "name": "session",
-  "revision": 39,
+  "revision": 1,
   "rules": {
     "observations": {
       "observe-session": {
@@ -127,6 +89,38 @@
                     ]
                   }
                 },
+                "moved": {
+                  "rule": {
+                    "fields": {
+                      "calls": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "mode": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "model": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "places": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "queue": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  }
+                },
                 "phase": {
                   "rule": {
                     "kind": "one-of",
@@ -190,8 +184,7 @@
                   "optional": true,
                   "rule": {
                     "kind": "string"
-                  },
-                  "since": 14
+                  }
                 },
                 "kind": {
                   "rule": {
@@ -217,8 +210,7 @@
                       }
                     },
                     "kind": "object"
-                  },
-                  "since": 18
+                  }
                 },
                 "projection": {
                   "rule": {
@@ -341,8 +333,7 @@
             }
           },
           "kind": "object"
-        },
-        "since": 23
+        }
       }
     },
     "operations": {
@@ -878,8 +869,7 @@
             "kind": "object"
           },
           "unknown": true
-        },
-        "since": 13
+        }
       },
       "create-session": {
         "body": {
@@ -899,8 +889,7 @@
               "optional": true,
               "rule": {
                 "kind": "text"
-              },
-              "since": 8
+              }
             },
             "model": {
               "optional": true,
@@ -917,9 +906,6 @@
               "optional": true,
               "rule": {
                 "kind": "literal",
-                "later": {
-                  "max": 22
-                },
                 "values": [
                   "low",
                   "medium",
@@ -927,8 +913,7 @@
                   "xhigh",
                   "max"
                 ]
-              },
-              "since": 9
+              }
             },
             "resource": {
               "optional": true,
@@ -1009,15 +994,13 @@
                     }
                   },
                   "kind": "object"
-                },
-                "since": 26
+                }
               },
               "field": {
                 "optional": true,
                 "rule": {
                   "kind": "text"
-                },
-                "since": 15
+                }
               },
               "loop": {
                 "optional": true,
@@ -1049,8 +1032,7 @@
                     }
                   },
                   "kind": "object"
-                },
-                "since": 8
+                }
               },
               "model": {
                 "optional": true,
@@ -1067,15 +1049,13 @@
                     }
                   },
                   "kind": "object"
-                },
-                "since": 9
+                }
               },
               "reason": {
                 "optional": true,
                 "rule": {
                   "kind": "string"
-                },
-                "since": 15
+                }
               },
               "resource": {
                 "optional": true,
@@ -1093,8 +1073,7 @@
                     }
                   },
                   "kind": "object"
-                },
-                "since": 24
+                }
               }
             },
             "kind": "object"
@@ -1110,8 +1089,7 @@
                 "optional": true,
                 "rule": {
                   "kind": "count"
-                },
-                "since": 31
+                }
               },
               "resource": {
                 "rule": {
@@ -1276,8 +1254,7 @@
                 },
                 "kind": "array",
                 "max": 64
-              },
-              "since": 28
+              }
             },
             "message": {
               "rule": {
@@ -1312,8 +1289,7 @@
                   }
                 },
                 "kind": "object"
-              },
-              "since": 3
+              }
             },
             "session": {
               "rule": {
@@ -1353,15 +1329,13 @@
                 "optional": true,
                 "rule": {
                   "kind": "text"
-                },
-                "since": 3
+                }
               },
               "reason": {
                 "optional": true,
                 "rule": {
                   "kind": "text"
-                },
-                "since": 3
+                }
               },
               "refused": {
                 "optional": true,
@@ -1398,8 +1372,7 @@
                     }
                   },
                   "kind": "object"
-                },
-                "since": 28
+                }
               }
             },
             "kind": "object"
@@ -1415,8 +1388,7 @@
                 "optional": true,
                 "rule": {
                   "kind": "count"
-                },
-                "since": 31
+                }
               },
               "resource": {
                 "rule": {
@@ -1471,8 +1443,7 @@
                     }
                   },
                   "kind": "object"
-                },
-                "since": 3
+                }
               },
               "recovered": {
                 "rule": {
@@ -1553,8 +1524,7 @@
             "kind": "object"
           },
           "unknown": true
-        },
-        "since": 39
+        }
       },
       "list-archived-sessions": {
         "body": {
@@ -1600,8 +1570,7 @@
               "optional": true,
               "rule": {
                 "kind": "boolean"
-              },
-              "since": 17
+              }
             },
             "cursor": {
               "rule": {
@@ -1728,8 +1697,7 @@
                     "kind": "null"
                   }
                 ]
-              },
-              "since": 24
+              }
             }
           },
           "kind": "object"
@@ -1819,8 +1787,7 @@
                         "optional": true,
                         "rule": {
                           "kind": "count"
-                        },
-                        "since": 23
+                        }
                       },
                       "createdAt": {
                         "rule": {
@@ -1904,8 +1871,7 @@
                         "optional": true,
                         "rule": {
                           "kind": "boolean"
-                        },
-                        "since": 23
+                        }
                       },
                       "relation": {
                         "optional": true,
@@ -1969,8 +1935,7 @@
                             "kind": "object"
                           },
                           "kind": "array"
-                        },
-                        "since": 24
+                        }
                       }
                     },
                     "kind": "object"
@@ -2102,8 +2067,7 @@
                               "kind": "null"
                             }
                           ]
-                        },
-                        "since": 27
+                        }
                       },
                       "producer": {
                         "rule": {
@@ -2275,8 +2239,7 @@
             },
             "kind": "object"
           }
-        },
-        "since": 12
+        }
       },
       "list-session-denials": {
         "body": {
@@ -2342,8 +2305,7 @@
             },
             "kind": "object"
           }
-        },
-        "since": 39
+        }
       },
       "list-session-settings": {
         "body": {
@@ -2469,8 +2431,7 @@
                         "optional": true,
                         "rule": {
                           "kind": "string"
-                        },
-                        "since": 36
+                        }
                       },
                       "outer": {
                         "rule": {
@@ -2594,8 +2555,7 @@
             },
             "kind": "object"
           }
-        },
-        "since": 33
+        }
       },
       "list-sessions": {
         "body": {
@@ -2622,8 +2582,7 @@
               "optional": true,
               "rule": {
                 "kind": "boolean"
-              },
-              "since": 17
+              }
             },
             "cursor": {
               "rule": {
@@ -2676,8 +2635,7 @@
               "optional": true,
               "rule": {
                 "kind": "boolean"
-              },
-              "since": 23
+              }
             },
             "relation": {
               "optional": true,
@@ -2715,15 +2673,13 @@
                     "kind": "null"
                   }
                 ]
-              },
-              "since": 34
+              }
             },
             "withWorkspaces": {
               "optional": true,
               "rule": {
                 "kind": "boolean"
-              },
-              "since": 24
+              }
             },
             "workspace": {
               "optional": true,
@@ -2737,8 +2693,7 @@
                     "kind": "null"
                   }
                 ]
-              },
-              "since": 24
+              }
             }
           },
           "kind": "object"
@@ -2770,8 +2725,7 @@
                 "optional": true,
                 "rule": {
                   "kind": "boolean"
-                },
-                "since": 24
+                }
               },
               "next": {
                 "rule": {
@@ -2804,8 +2758,7 @@
                         "optional": true,
                         "rule": {
                           "kind": "count"
-                        },
-                        "since": 23
+                        }
                       },
                       "createdAt": {
                         "rule": {
@@ -2889,8 +2842,7 @@
                         "optional": true,
                         "rule": {
                           "kind": "boolean"
-                        },
-                        "since": 23
+                        }
                       },
                       "relation": {
                         "optional": true,
@@ -2954,8 +2906,7 @@
                             "kind": "object"
                           },
                           "kind": "array"
-                        },
-                        "since": 24
+                        }
                       }
                     },
                     "kind": "object"
@@ -2990,8 +2941,7 @@
                     "kind": "object"
                   },
                   "kind": "array"
-                },
-                "since": 24
+                }
               }
             },
             "kind": "object"
@@ -3196,8 +3146,7 @@
             },
             "kind": "object"
           }
-        },
-        "since": 30
+        }
       },
       "pin-session": {
         "body": {
@@ -3257,8 +3206,7 @@
             "kind": "object"
           },
           "unknown": true
-        },
-        "since": 23
+        }
       },
       "query-create-session": {
         "body": {
@@ -3336,8 +3284,7 @@
                 "optional": true,
                 "rule": {
                   "kind": "boolean"
-                },
-                "since": 31
+                }
               }
             },
             "kind": "object"
@@ -3393,8 +3340,7 @@
             },
             "kind": "object"
           }
-        },
-        "since": 11
+        }
       },
       "read-history": {
         "body": {
@@ -3484,8 +3430,7 @@
                         "optional": true,
                         "rule": {
                           "kind": "instant"
-                        },
-                        "since": 21
+                        }
                       },
                       "entryId": {
                         "rule": {
@@ -3518,8 +3463,7 @@
                             }
                           },
                           "kind": "object"
-                        },
-                        "since": 18
+                        }
                       }
                     },
                     "kind": "object"
@@ -3642,8 +3586,7 @@
             },
             "kind": "object"
           }
-        },
-        "since": 18
+        }
       },
       "read-input-fate": {
         "body": {
@@ -3876,14 +3819,12 @@
                     "named",
                     "graph"
                   ]
-                },
-                "since": 10
+                }
               }
             },
             "kind": "object"
           }
-        },
-        "since": 6
+        }
       },
       "read-model-selection": {
         "body": {
@@ -3924,9 +3865,6 @@
                 "optional": true,
                 "rule": {
                   "kind": "literal",
-                  "later": {
-                    "max": 22
-                  },
                   "values": [
                     "low",
                     "medium",
@@ -3934,8 +3872,7 @@
                     "xhigh",
                     "max"
                   ]
-                },
-                "since": 2
+                }
               },
               "revision": {
                 "rule": {
@@ -4227,8 +4164,7 @@
                     "kind": "object"
                   },
                   "kind": "array"
-                },
-                "since": 24
+                }
               },
               "directory": {
                 "rule": {
@@ -4247,8 +4183,7 @@
                 "optional": true,
                 "rule": {
                   "kind": "boolean"
-                },
-                "since": 24
+                }
               },
               "held": {
                 "optional": true,
@@ -4282,8 +4217,7 @@
                     "kind": "object"
                   },
                   "kind": "array"
-                },
-                "since": 27
+                }
               },
               "reason": {
                 "rule": {
@@ -4398,8 +4332,7 @@
                     "kind": "object"
                   },
                   "kind": "array"
-                },
-                "since": 24
+                }
               },
               "state": {
                 "rule": {
@@ -4459,8 +4392,7 @@
                       "kind": "object"
                     }
                   ]
-                },
-                "since": 27
+                }
               }
             },
             "kind": "object"
@@ -4504,8 +4436,7 @@
             },
             "kind": "object"
           }
-        },
-        "since": 16
+        }
       },
       "read-session-place": {
         "body": {
@@ -4576,14 +4507,12 @@
                       "kind": "null"
                     }
                   ]
-                },
-                "since": 20
+                }
               }
             },
             "kind": "object"
           }
-        },
-        "since": 17
+        }
       },
       "read-touched-file": {
         "body": {
@@ -4643,8 +4572,7 @@
             },
             "kind": "object"
           }
-        },
-        "since": 29
+        }
       },
       "read-waiting": {
         "body": {
@@ -4738,15 +4666,13 @@
                                           "kind": "null"
                                         }
                                       ]
-                                    },
-                                    "since": 5
+                                    }
                                   },
                                   "interruptions": {
                                     "optional": true,
                                     "rule": {
                                       "kind": "count"
-                                    },
-                                    "since": 19
+                                    }
                                   },
                                   "kind": {
                                     "rule": {
@@ -4986,8 +4912,7 @@
             "kind": "object"
           },
           "unknown": true
-        },
-        "since": 4
+        }
       },
       "rename-session": {
         "body": {
@@ -5067,8 +4992,7 @@
             "kind": "object"
           },
           "unknown": true
-        },
-        "since": 20
+        }
       },
       "retry-run": {
         "body": {
@@ -5174,8 +5098,7 @@
                     "kind": "string"
                   },
                   "kind": "array"
-                },
-                "since": 38
+                }
               },
               "words": {
                 "rule": {
@@ -5188,8 +5111,7 @@
             },
             "kind": "object"
           }
-        },
-        "since": 37
+        }
       },
       "search-history": {
         "body": {
@@ -5209,8 +5131,7 @@
               "optional": true,
               "rule": {
                 "kind": "boolean"
-              },
-              "since": 35
+              }
             },
             "content": {
               "rule": {
@@ -5291,8 +5212,7 @@
                 },
                 "kind": "array",
                 "max": 64
-              },
-              "since": 37
+              }
             },
             "from": {
               "optional": true,
@@ -5355,15 +5275,13 @@
                 },
                 "kind": "array",
                 "max": 3
-              },
-              "since": 34
+              }
             },
             "reread": {
               "optional": true,
               "rule": {
                 "kind": "boolean"
-              },
-              "since": 38
+              }
             },
             "said": {
               "optional": true,
@@ -5373,15 +5291,13 @@
                 },
                 "kind": "array",
                 "max": 32
-              },
-              "since": 38
+              }
             },
             "segment": {
               "optional": true,
               "rule": {
                 "kind": "positive-integer"
-              },
-              "since": 32
+              }
             },
             "sessions": {
               "optional": true,
@@ -5432,8 +5348,7 @@
                     "kind": "null"
                   }
                 ]
-              },
-              "since": 34
+              }
             }
           },
           "kind": "object"
@@ -5485,8 +5400,7 @@
                         "optional": true,
                         "rule": {
                           "kind": "boolean"
-                        },
-                        "since": 35
+                        }
                       },
                       "at": {
                         "rule": {
@@ -5523,8 +5437,7 @@
                             "thinking",
                             "call"
                           ]
-                        },
-                        "since": 34
+                        }
                       },
                       "position": {
                         "rule": {
@@ -5535,8 +5448,7 @@
                         "optional": true,
                         "rule": {
                           "kind": "positive-integer"
-                        },
-                        "since": 32
+                        }
                       },
                       "session": {
                         "rule": {
@@ -5580,8 +5492,7 @@
                                   "kind": "object"
                                 },
                                 "kind": "array"
-                              },
-                              "since": 35
+                              }
                             }
                           },
                           "kind": "object"
@@ -5599,8 +5510,7 @@
                               "kind": "null"
                             }
                           ]
-                        },
-                        "since": 35
+                        }
                       }
                     },
                     "kind": "object"
@@ -5671,8 +5581,7 @@
                     "preparing",
                     "failed"
                   ]
-                },
-                "since": 38
+                }
               },
               "next": {
                 "rule": {
@@ -5694,8 +5603,7 @@
                     "kind": "string"
                   },
                   "kind": "array"
-                },
-                "since": 35
+                }
               },
               "reread": {
                 "optional": true,
@@ -5706,15 +5614,13 @@
                     "done",
                     "failed"
                   ]
-                },
-                "since": 38
+                }
               },
               "unplaced": {
                 "optional": true,
                 "rule": {
                   "kind": "count"
-                },
-                "since": 34
+                }
               }
             },
             "kind": "object"
@@ -6292,8 +6198,7 @@
             },
             "kind": "object"
           }
-        },
-        "since": 30
+        }
       },
       "select-loop": {
         "body": {
@@ -6382,8 +6287,7 @@
                     "not-allowed",
                     "unfit"
                   ]
-                },
-                "since": 8
+                }
               }
             },
             "kind": "object"
@@ -6435,8 +6339,7 @@
             "kind": "object"
           },
           "unknown": true
-        },
-        "since": 6
+        }
       },
       "select-model": {
         "body": {
@@ -6455,9 +6358,6 @@
               "optional": true,
               "rule": {
                 "kind": "literal",
-                "later": {
-                  "max": 22
-                },
                 "values": [
                   "low",
                   "medium",
@@ -6465,8 +6365,7 @@
                   "xhigh",
                   "max"
                 ]
-              },
-              "since": 2
+              }
             },
             "session": {
               "rule": {
@@ -6531,8 +6430,7 @@
                   "values": [
                     "unsupported-effort"
                   ]
-                },
-                "since": 2
+                }
               },
               "reason": {
                 "rule": {
@@ -6581,9 +6479,6 @@
                 "optional": true,
                 "rule": {
                   "kind": "literal",
-                  "later": {
-                    "max": 22
-                  },
                   "values": [
                     "low",
                     "medium",
@@ -6591,8 +6486,7 @@
                     "xhigh",
                     "max"
                   ]
-                },
-                "since": 2
+                }
               }
             },
             "kind": "object"
@@ -6612,8 +6506,7 @@
               "optional": true,
               "rule": {
                 "kind": "boolean"
-              },
-              "since": 27
+              }
             },
             "frees": {
               "optional": true,
@@ -6622,8 +6515,7 @@
                   "kind": "text"
                 },
                 "kind": "array"
-              },
-              "since": 27
+              }
             },
             "resource": {
               "rule": {
@@ -6748,8 +6640,7 @@
                   }
                 },
                 "kind": "object"
-              },
-              "since": 24
+              }
             },
             "session": {
               "rule": {
@@ -6844,8 +6735,7 @@
                 "values": [
                   "yes"
                 ]
-              },
-              "since": 3
+              }
             },
             "inputId": {
               "rule": {
@@ -6971,8 +6861,7 @@
                 },
                 "kind": "array",
                 "max": 64
-              },
-              "since": 28
+              }
             },
             "message": {
               "rule": {
@@ -7007,8 +6896,7 @@
                   }
                 },
                 "kind": "object"
-              },
-              "since": 3
+              }
             },
             "session": {
               "rule": {
@@ -7048,15 +6936,13 @@
                 "optional": true,
                 "rule": {
                   "kind": "text"
-                },
-                "since": 3
+                }
               },
               "reason": {
                 "optional": true,
                 "rule": {
                   "kind": "text"
-                },
-                "since": 3
+                }
               },
               "refused": {
                 "optional": true,
@@ -7093,8 +6979,7 @@
                     }
                   },
                   "kind": "object"
-                },
-                "since": 28
+                }
               }
             },
             "kind": "object"
@@ -7110,8 +6995,7 @@
                 "optional": true,
                 "rule": {
                   "kind": "count"
-                },
-                "since": 31
+                }
               },
               "resource": {
                 "rule": {
@@ -7157,8 +7041,7 @@
                     }
                   },
                   "kind": "object"
-                },
-                "since": 3
+                }
               },
               "recovered": {
                 "rule": {
@@ -7296,8 +7179,7 @@
             "kind": "object"
           },
           "unknown": true
-        },
-        "since": 33
+        }
       },
       "stop-call": {
         "body": {
@@ -7564,8 +7446,7 @@
             "kind": "object"
           },
           "unknown": true
-        },
-        "since": 23
+        }
       },
       "unarchive-session": {
         "body": {
@@ -7675,8 +7556,7 @@
             "kind": "object"
           },
           "unknown": true
-        },
-        "since": 7
+        }
       }
     }
   }

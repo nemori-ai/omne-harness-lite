@@ -105,10 +105,10 @@ const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 
 const operations = sessionProtocol.operations
 
-describe('session/v2', () => {
-  it('is session major 2 with exactly the operations of the table and two observations', () => {
+describe('session/v3', () => {
+  it('is session major 3 with exactly the operations of the table and two observations', () => {
     expect(sessionProtocol.name).toBe('session')
-    expect(sessionProtocol.major).toBe(2)
+    expect(sessionProtocol.major).toBe(3)
     expect(Object.keys(operations).sort()).toEqual(Object.keys(table).sort())
     expect(Object.keys(sessionProtocol.observations)).toEqual([
       'observe-sessions',
@@ -157,9 +157,8 @@ describe('list-sessions', () => {
 })
 
 describe('read-session-defaults', () => {
-  it('names the definition a creation without a name takes, or null, since minor 16', () => {
+  it('names the definition a creation without a name takes, or null', () => {
     const operation = operations['read-session-defaults']
-    expect(operation.since).toBe(16)
     expectRoundTrip(operation.body, { tenant })
     expect(readSample(operation.body, {}).ok).toBe(false)
     expect(readSample(operation.body, { tenant, extra: 1 }).ok).toBe(false)
@@ -171,9 +170,8 @@ describe('read-session-defaults', () => {
 })
 
 describe('read-session-place', () => {
-  it('names the conversation a session belongs to, the session before it and its parent, since minor 17', () => {
+  it('names the conversation a session belongs to, the session before it and its parent', () => {
     const operation = operations['read-session-place']
-    expect(operation.since).toBe(17)
     expectRoundTrip(operation.body, { tenant, session })
     expect(readSample(operation.body, { tenant }).ok).toBe(false)
     const answer = operation.outcomes.succeeded
@@ -183,7 +181,7 @@ describe('read-session-place', () => {
     expect(readSample(answer, { conversation: null, earlier: null, parent: null }).ok).toBe(false)
   })
 
-  it('carries the title of the session since minor 20, so a page that no list row names can show it', () => {
+  it('carries the title of the session, so a page that no list row names can show it', () => {
     const answer = operations['read-session-place'].outcomes.succeeded
     const placed = { conversation: session, earlier: null, parent: session }
     expectRoundTrip(answer, { ...placed, title: '查清构建为什么慢' })
@@ -193,9 +191,8 @@ describe('read-session-place', () => {
 })
 
 describe('rename-session', () => {
-  it('takes a name or null for a session under a control identity, and answers the name as kept, since minor 20', () => {
+  it('takes a name or null for a session under a control identity, and answers the name as kept', () => {
     const operation = operations['rename-session']
-    expect(operation.since).toBe(20)
     expectRoundTrip(operation.body, { tenant, session, controlId: 'c-1', title: '发布前的检查' })
     expectRoundTrip(operation.body, { tenant, session, controlId: 'c-1', title: '' })
     expectRoundTrip(operation.body, { tenant, session, controlId: 'c-1', title: null })
@@ -209,9 +206,8 @@ describe('rename-session', () => {
 })
 
 describe('pin-session', () => {
-  it('pins or lets go a session under a control identity; the list puts the pinned first when asked, since minor 23', () => {
+  it('pins or lets go a session under a control identity; the list puts the pinned first when asked', () => {
     const operation = operations['pin-session']
-    expect(operation.since).toBe(23)
     for (const pinned of [true, false]) {
       expectRoundTrip(operation.body, { tenant, session, controlId: 'c-1', pinned })
       expectRoundTrip(operation.outcomes.succeeded, { controlId: 'c-1', pinned })
@@ -221,7 +217,6 @@ describe('pin-session', () => {
     expectRoundTrip(list, { tenant, cursor: null, pinnedFirst: true })
     expectRoundTrip(list, { tenant, cursor: null })
     const observed = sessionProtocol.observations['observe-sessions']
-    expect(observed.since).toBe(23)
     expectRoundTrip(observed.open, { tenant })
     expectRoundTrip(observed.frame, { kind: 'changed' })
   })
@@ -231,9 +226,8 @@ describe('the settings of one session', () => {
   const setting = { providerId: 'session', definitionId: 'handoffs', item: 'unlimited' }
   const [unset, on] = [{ kind: 'unset' }, { kind: 'set', value: { kind: 'boolean', value: true } }]
 
-  it('are read with what was set for the session, what holds without it and whether it is locked, since minor 33', () => {
+  it('are read with what was set for the session, what holds without it and whether it is locked', () => {
     const operation = operations['list-session-settings']
-    expect(operation.since).toBe(33)
     expectRoundTrip(operation.body, { tenant, session })
     const shown = {
       setting,
@@ -257,9 +251,8 @@ describe('the settings of one session', () => {
     expectRoundTrip(operation.outcomes.succeeded, told)
   })
 
-  it('are set or cleared one by one under a control identity, since minor 33', () => {
+  it('are set or cleared one by one under a control identity', () => {
     const operation = operations['set-session-setting']
-    expect(operation.since).toBe(33)
     const body = { tenant, session, controlId: 'c-1', setting }
     for (const value of [on, unset]) expectRoundTrip(operation.body, { ...body, value })
     expect(readSample(operation.body, body).ok).toBe(false)
@@ -292,18 +285,16 @@ describe('what is prohibited for one session', () => {
   const gate = { capabilityId: 'tool.Shell', enforcementKey: 'tool.run' }
   const site = { ...gate, target: 'https://a.test' }
 
-  it('is read by gate and by target, in the title of the gate, since minor 39', () => {
+  it('is read by gate and by target, in the title of the gate', () => {
     const operation = operations['list-session-denials']
-    expect(operation.since).toBe(39)
     expectRoundTrip(operation.body, { tenant, session })
     const denials = [gate, site].map(each => ({ ...each, title: 'Shell：执行' }))
     expectRoundTrip(operation.outcomes.succeeded, { denials })
     expectRoundTrip(operation.outcomes.succeeded, { denials: [] })
   })
 
-  it('is taken back one by one under a control identity, since minor 39', () => {
+  it('is taken back one by one under a control identity', () => {
     const operation = operations['lift-session-denial']
-    expect(operation.since).toBe(39)
     for (const each of [gate, site])
       expectRoundTrip(operation.body, { tenant, session, controlId: 'c-1', ...each })
     expect(readSample(operation.body, { tenant, session, controlId: 'c-1' }).ok).toBe(false)

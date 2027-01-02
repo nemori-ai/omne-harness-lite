@@ -104,7 +104,7 @@ export async function play(
 ): Promise<Told> {
   const clock = new VirtualClock()
   const log = new FakeLog(started('run_0'), mainCall('m-0'), ended('run_0'))
-  const notices = new FakeNotices()
+  const notices = new FakeNotices(log)
   const model = new FakeModel()
   const byReference = new Map(turns.map(turn => [invocation(turn.name) as string, turn]))
   const asks: { at: number; name: string; answer: Answer }[] = []

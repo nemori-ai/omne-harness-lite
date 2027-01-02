@@ -3,8 +3,11 @@ import {
   foldInputFate,
   judgeRunStart,
   loopSelectionText,
+  movedReadings,
   runStartInputs,
   segmentOf,
+  selectedResource,
+  waitingCalls,
   type InputFate,
   type InputId,
   type RunId,
@@ -52,6 +55,7 @@ export const RULES = {
   NumbersDiffer: 'the number of a call stays, and names the session it was started in',
   StoppedIsQuiet: 'the outcome of a stopped call opens no Run',
   Unheld: 'a call in the background, stopped or not, holds no compaction back',
+  toldMoved: 'a batch that changes a reading of the session has an entry of a kind that moves it',
 } as const
 export type Rule = keyof typeof RULES
 export type Found = Readonly<{ path: readonly string[]; detail: string }>
@@ -304,6 +308,20 @@ function judgeCall(before: Node, after: Node, written: readonly SessionEntry[], 
     if (keepsTheCall(after.session)) violate('Unheld', written.map(({ kind }) => kind).join())
 }
 
+const readings = ({ snapshot }: Session) => ({
+  places: text(selectedResource(snapshot)),
+  queue: text(untaken(snapshot)),
+  calls: text(waitingCalls(snapshot)),
+})
+
+function judgeMoved(before: Node, after: Node, written: readonly SessionEntry[], v: Violate): void {
+  const [was, now] = [readings(before.session), readings(after.session)]
+  const told = movedReadings(written.map(({ kind }) => kind))
+  for (const reading of ['places', 'queue', 'calls'] as const)
+    if (was[reading] !== now[reading] && !told.includes(reading))
+      v('toldMoved', `${reading} by ${written.map(({ kind }) => kind).join()}`)
+}
+
 export function judge(before: Node, after: Node, name: string, violate: Violate): void {
   const written = after.session.log.slice(before.session.log.length)
   const now = after.session.snapshot
@@ -313,6 +331,7 @@ export function judge(before: Node, after: Node, name: string, violate: Violate)
   judgePlaces(after, violate)
   judgeToldLate(before, after, written, violate)
   judgeCall(before, after, written, violate)
+  judgeMoved(before, after, written, violate)
   if (now.lifecycle === 'archived' && now.pending.length > 0) violate('archived', text(now.pending))
 }
 

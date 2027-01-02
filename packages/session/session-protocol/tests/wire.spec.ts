@@ -3,7 +3,6 @@ import { readTenantText } from '@omne-harness/public-contract'
 import { sessionProtocol } from '@omne-harness/session-protocol'
 import {
   expectRoundTrip,
-  limits,
   readSample as readNew,
   session,
   tenant,
@@ -319,7 +318,7 @@ describe('outcome bodies', () => {
     },
   )
 
-  it('a refused input may say which field and why, from revision 3', () => {
+  it('a refused input may say which field and why', () => {
     for (const name of ['send-input', 'interrupt-input'] as const) {
       const codec = sessionProtocol.operations[name].outcomes.invalid
       expect(
@@ -329,7 +328,6 @@ describe('outcome bodies', () => {
     }
   })
 
-  // A refused input says its field and reason from revision 3, a refused creation from revision 15.
   const SAYS_WHY: readonly string[] = ['send-input', 'interrupt-input', 'create-session']
 
   it('every other outcome with a codec has an empty body, as before', () => {
@@ -364,15 +362,6 @@ describe('select-loop', () => {
       ok: false,
       rejection: { at: ['reason'] },
     })
-  })
-
-  it('is new in revision 6, with the read of the selection', () => {
-    expect(sessionProtocol.operations['select-loop'].since).toBe(6)
-    expect(sessionProtocol.operations['read-loop-selection'].since).toBe(6)
-  })
-
-  it('reads one record of the loop by its entry, new in revision 11', () => {
-    expect(sessionProtocol.operations['read-call-record'].since).toBe(11)
   })
 })
 
@@ -442,10 +431,7 @@ describe('list-sessions', () => {
     expectRoundTrip(listing.body, sample)
   })
 
-  it('narrows to the conversations a person returns to from revision 17; an earlier caller cannot ask for it', () => {
-    const asked = tree({ tenant, cursor: null, conversations: true })
-    expect(listing.body.read(asked, limits, 17).ok).toBe(true)
-    expect(listing.body.read(asked, limits, 16).ok).toBe(false)
+  it('narrows to the conversations a person returns to', () => {
     expect(readNew(listing.body, { tenant, cursor: null, conversations: 'yes' }).ok).toBe(false)
     const archived = sessionProtocol.operations['list-archived-sessions'].body
     expectRoundTrip(archived, { tenant, cursor: null, conversations: true })
@@ -594,9 +580,8 @@ describe('list-archived-sessions', () => {
 })
 
 describe('withdraw-input', () => {
-  it('is new in revision 7 and answers one of the two decisions, saying whether it recalled one', () => {
+  it('answers one of the two decisions, saying whether it recalled one', () => {
     const operation = sessionProtocol.operations['withdraw-input']
-    expect(operation.since).toBe(7)
     expect(readNew(operation.outcomes.succeeded, { kind: 'dropped', recovered: false }).ok).toBe(
       false,
     )

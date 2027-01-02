@@ -67,14 +67,14 @@ describe('the routes a worker reports to its daemon', () => {
     const { subscribe, change } = registry([protocol('session', 1, ['send'])])
     const { said, announce } = told()
     reportRoutes(subscribe, announce, { caps: [1], owner: undefined })
-    change('mounted', protocol('session', 2, ['send', 'read']))
+    change('mounted', protocol('session', 3, ['send', 'read']))
     change('unmounted', protocol('session', 1, ['send']))
-    change('mounted', protocol('session', 2, ['send']))
+    change('mounted', protocol('session', 3, ['send']))
     expect(said.map(message => message['routes'])).toEqual([
       [route('session/v1/send')],
-      [route('session/v1/send'), route('session/v2/send'), route('session/v2/read')],
-      [route('session/v2/send'), route('session/v2/read')],
-      [route('session/v2/send')],
+      [route('session/v1/send'), route('session/v3/send'), route('session/v3/read')],
+      [route('session/v3/send'), route('session/v3/read')],
+      [route('session/v3/send')],
     ])
   })
 
