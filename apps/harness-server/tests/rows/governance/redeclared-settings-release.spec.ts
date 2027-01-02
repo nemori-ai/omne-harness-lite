@@ -6,6 +6,7 @@ import type { JsonValue } from '@omne-harness/json-text'
 import { refusedCommit } from '@omne-harness/sql-contract/testing'
 import { expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
+import { tenantOf as personOf } from '../loop-extension/support.ts'
 import { inWorkspace } from '../../self-extension/support.ts'
 import { busyStorage } from '../../support/busy-storage.ts'
 import { extensions } from '../../support/planned-model.ts'
@@ -136,16 +137,21 @@ it(
     await inWorkspace(
       async (ask, tree, project) => {
         const settings = settingsOf(tree)
-        const publish = async (id: string, connects: readonly string[]) => {
-          mkdirSync(join(project, 'work/orders'), { recursive: true })
-          writeFileSync(
-            join(project, 'work/orders/tool.json'),
-            JSON.stringify({ ...ORDERS, connects }),
-          )
-          writeFileSync(join(project, 'work/orders/orders.py'), 'print("ok")\n')
-          const at = { id, category: 'tool', name: 'orders', dir: 'work/orders', brings: 'data' }
-          expect(await ask([extensions('publish', at)])).toContain('done')
-        }
+        const script = 'print("ok")\n'
+        const declarationOf = (connects: readonly string[]) =>
+          JSON.stringify({ ...ORDERS, connects })
+        mkdirSync(join(project, 'work/orders'), { recursive: true })
+        writeFileSync(join(project, 'work/orders/tool.json'), declarationOf([FIRST]))
+        writeFileSync(join(project, 'work/orders/orders.py'), script)
+        const drafted = { category: 'tool', name: 'orders', dir: 'work/orders', brings: 'data' }
+        expect(await ask([extensions('publish', { id: 'op-1', ...drafted })])).toContain('done')
+        // 人在它上面放行过之后，agent 再发布每次都要问人（#2995）；这里由人自己再发布。
+        const person = await personOf(tree)
+        const publish = (connects: readonly string[]) =>
+          person.hold('tool', 'orders', {
+            'tool.json': declarationOf(connects),
+            'orders.py': script,
+          })
         const orders = () =>
           settings.listed({ kind: 'asset', asset: { category: 'tool', name: 'orders' } })
         const ownOf = async (category: string, name: string, item: string) =>
@@ -154,10 +160,9 @@ it(
           view.kind === 'ordinary' && view.own.kind === 'set' && view.effective.value.kind === 'set'
 
         // 脚本工具：加一个去处再发布，人允许过的那个还开着。
-        await publish('op-1', [FIRST])
         const [only] = await orders()
         await settings.set('tool', 'orders', only!.item, { kind: 'boolean', value: true })
-        await publish('op-2', [FIRST, SECOND])
+        await publish([FIRST, SECOND])
         await settings.listed()
         const carried = await settles('the switch of orders', orders, rows =>
           rows.some(row => row.item === only!.item && isSet(row)),
@@ -216,7 +221,7 @@ it(
               ? Promise.resolve(refusedCommit(request, 'queue_full'))
               : next(),
         })
-        await publish('op-3', [FIRST, SECOND, 'third.example:443'])
+        await publish([FIRST, SECOND, 'third.example:443'])
         const all = await settings.listed()
         const stale = all.filter(row => 'unsettled' in row && row.unsettled !== undefined)
         expect(stale.map(({ owner }) => owner)).toEqual(
