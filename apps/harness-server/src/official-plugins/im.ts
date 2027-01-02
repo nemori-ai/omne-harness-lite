@@ -19,11 +19,22 @@ import { pluginHost } from './host.ts'
 import { imAccountsOf } from './im-accounts.ts'
 import { bindingsOf } from './im-bindings.ts'
 import { cardsOf, waitsForRelease } from './im-cards.ts'
+import { servicesOf } from './im-services.ts'
 import { placeShown } from './im-shown.ts'
 import { opening } from './opening.ts'
 
-const { clock, elsewhere, storage, system, tell, work, referenceOf, callerOf, holdCall } =
-  pluginHost('im')
+const {
+  clock,
+  elsewhere,
+  storage,
+  system,
+  tell,
+  work,
+  referenceOf,
+  callerOf,
+  holdCall,
+  settingBasis,
+} = pluginHost('im')
 
 /** What the IM asks of the application, answered by what the rows of the release provide. */
 export const imHost: ImHost = {
@@ -39,6 +50,8 @@ export const imHost: ImHost = {
   referenceOf,
   callerOf,
   holdCall,
+  settingBasis,
+  defaultAgent: ctx => ctx.get(definitionMappingsKey, false)?.defaultDefinition,
   needs: [
     localityKey,
     storageKey,
@@ -55,6 +68,7 @@ export const imHost: ImHost = {
   ],
   accounts: imAccountsOf,
   assets: managementOf,
+  services: servicesOf,
   bindings: bindingsOf,
   cards: cardsOf,
   beforeOutbound: ctx => outboundGateOf(ctx),

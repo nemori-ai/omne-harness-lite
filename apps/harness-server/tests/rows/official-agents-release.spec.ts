@@ -257,6 +257,7 @@ describe('the official agents on the release tree', () => {
             ['deep-research', 'official'],
             ['examiner', 'official'],
             ['general-purpose', 'official'],
+            ['im-reply', 'official'],
             ['research-designer', 'official'],
             ['research-reader', 'official'],
             ['work', 'official'],

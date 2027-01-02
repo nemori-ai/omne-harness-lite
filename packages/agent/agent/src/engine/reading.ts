@@ -19,7 +19,7 @@ import { overGrowing } from '@omne-harness/canonical-json/record'
 
 import { truncationReminder } from '../truncation-reminder.ts'
 
-// What the engine reads off results and records: answers for the decider, whether an end is asked, what ends the execution.
+// What the engine reads off results and records: answers for the decider, whether an end is asked, what ends the execution. A node gives what it hears to models: nothing that is for a person alone stands beside their words, and an input that is nothing else, such as words of a live call, is told whole.
 
 type AskedEnd = Extract<LoopCall, { kind: 'issued' }> & Readonly<{ target: LoopFinishTarget }>
 
@@ -40,8 +40,12 @@ export const asksToCancel = ({ controls }: LoopRecordRead): boolean =>
 export const isAskedEnd = (call: LoopCall): call is AskedEnd =>
   call.kind === 'issued' && !call.fed && call.target.kind === 'finish'
 
-export const textOf = (message: Message): string =>
-  message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n')
+type Blocks = readonly (ContentBlock | Message['blocks'][number])[]
+const wordsOf = (blocks: Blocks): string =>
+  blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n')
+const forModel = (blocks: Blocks): Blocks => blocks.filter(block => block.visibility.toModel)
+
+export const textOf = ({ blocks }: Message): string => wordsOf(forModel(blocks)) || wordsOf(blocks)
 
 export const mediaOf = (message: Message): LoopData =>
   message.blocks.flatMap(block => ('ref' in block ? [{ ...block.ref }] : []))
@@ -49,9 +53,7 @@ export const mediaOf = (message: Message): LoopData =>
 export function toolAnswer(
   delivery: Extract<ToolDelivery<ContentBlock>, { kind: 'result' }>,
 ): LoopData {
-  const text = delivery.value.content
-    .flatMap(block => (block.kind === 'text' ? [block.text] : []))
-    .join('\n')
+  const text = wordsOf(forModel(delivery.value.content))
   const { data } = delivery.value
   const { terminal } = delivery
   const withdrawn =

@@ -1,4 +1,4 @@
-import type { Brief, Exchange, ImRead } from '@omne-harness/im-contract'
+import type { Brief, Exchange, ImRead, Job } from '@omne-harness/im-contract'
 import type { AccountNote, Opened, Owed, Sending, Word } from './records.ts'
 import type { ShownCard } from './shown-card.ts'
 
@@ -26,6 +26,7 @@ export type WriteCommand = Readonly<{
   brief?: Brief
   unbriefs?: Pick<Brief, 'id' | 'version'>
   opened?: Opened
+  job?: Job
   owes?: readonly Owed[]
   settled?: readonly string[]
   /** When the exchange is to be looked after again; null: not until something comes. */

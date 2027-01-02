@@ -1,6 +1,7 @@
 // @module-tag slow
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fail } from '@omne-harness/operation-result'
+import type { ToolDefinition } from '@omne-harness/tool-contract'
 import type { ToolDecisionBridge } from '@omne-harness/tool-contract/provider'
 import {
   answerCard,
@@ -14,6 +15,69 @@ import {
   type ReleaseTree,
   unsettledExecutions,
 } from '../../support/release-tree.ts'
+
+type Shipped = 'same' | 'built-again' | 'asks-otherwise'
+const shipped = vi.hoisted((): { next: Shipped } => ({ next: 'same' }))
+
+// The release that ships next has another build of Ask, and in one of them `ask` has another effect: that is the one a call that waited is judged by.
+vi.mock('../../../src/rows/tool-runtime/target-policy.ts', async importOriginal => {
+  const original =
+    await importOriginal<typeof import('../../../src/rows/tool-runtime/target-policy.ts')>()
+  type Waited = Parameters<typeof original.admittedTargetResidency>[2]
+  type View = Waited['view']
+  const adoption = { owner: 'next-release', name: 'Ask', revision: '2', digest: 'sha256:next' }
+  const asset = { name: 'Ask', adoption }
+  const nextDefinition = ({ knownDefinition }: Readonly<{ knownDefinition?: ToolDefinition }>) => {
+    if (knownDefinition?.kind !== 'commands') throw new Error('Ask declares commands')
+    const commands = knownDefinition.commands.map(command =>
+      shipped.next === 'asks-otherwise' && command.name === 'ask'
+        ? { ...command, consequence: 'grave' as const }
+        : command,
+    )
+    return { knownDefinition: { ...knownDefinition, adoption, commands } }
+  }
+  const nextView =
+    (viewOf: View): View =>
+    () => {
+      const view = viewOf()
+      return view === undefined || shipped.next === 'same'
+        ? view
+        : {
+            ...view,
+            async read(access) {
+              const read = await view.read(access)
+              if ('failure' in read) return read
+              const entries = read.ok.entries.map(entry =>
+                entry.key.asset.name === 'Ask'
+                  ? { ...entry, key: { ...entry.key, asset }, ...nextDefinition(entry) }
+                  : entry,
+              )
+              return { ok: { ...read.ok, entries } }
+            },
+          }
+    }
+  const nextRelease: (whole: Waited['release']) => Waited['release'] = whole => () => {
+    const release = whole()
+    if (shipped.next === 'same' || release.kind !== 'trusted') return release
+    const entries = release.manifest.entries.map(entry =>
+      entry.asset.name === 'Ask' ? { ...entry, asset } : entry,
+    )
+    return { ...release, manifest: { ...release.manifest, entries } }
+  }
+  const currentTargetResidency: typeof original.currentTargetResidency = (view, sourced) =>
+    original.currentTargetResidency(nextView(view), sourced)
+  const admittedTargetResidency: typeof original.admittedTargetResidency = (
+    store,
+    residency,
+    { view, release, ...rest },
+  ) =>
+    original.admittedTargetResidency(store, residency, {
+      ...rest,
+      view: nextView(view),
+      release: nextRelease(release),
+    })
+  return { ...original, currentTargetResidency, admittedTargetResidency }
+})
 
 const TITLE = 'Which port should the dev server use?'
 const ASK = JSON.stringify({
@@ -227,6 +291,64 @@ describe('a waiting Ask goes on after the service restarts on the same state', (
           await endedOnce(world, session)
         },
       ])
+      expect(exits).toEqual([0, 0])
+    },
+  )
+})
+
+describe('a waiting Ask whose tool is another version after the restart', () => {
+  it(
+    'goes on with the answer where only the tool was built again and what it asked for is as it was',
+    { timeout: 300_000 },
+    async () => {
+      let session = ''
+      const exits = await onReleaseTreeRuns(options, [
+        async world => {
+          session = await parkedAsk(world)
+          shipped.next = 'built-again'
+        },
+        async world => {
+          await answerCard(world, session, 'Use 8081')
+          await resumedOnce(world, session)
+          await endedOnce(world, session)
+        },
+      ]).finally(() => {
+        shipped.next = 'same'
+      })
+      expect(exits).toEqual([0, 0])
+    },
+  )
+
+  it(
+    'ends once its card is answered where what it asked for changed, says so and the answer was not used, and the Run goes on to its end',
+    { timeout: 300_000 },
+    async () => {
+      let session = ''
+      const exits = await onReleaseTreeRuns(options, [
+        async world => {
+          session = await parkedAsk(world)
+          shipped.next = 'asks-otherwise'
+        },
+        async world => {
+          expect(await world.cards({ sessionRef: session })).toHaveLength(1)
+          await answerCard(world, session, 'Use 8081')
+          await endedOnce(world, session)
+          expect(askOf(world)).toMatchObject({
+            phase: 'settled',
+            terminal: 'interrupted',
+            waits: [{ phase: 'closed', cause: 'terminal' }],
+          })
+          const told = (await historyOf(world, session)).filter(e => e.kind === 'message.tool')
+          expect(told).toHaveLength(1)
+          const text = JSON.stringify(told)
+          expect(text).toContain('its tool was replaced by a version that has another effect')
+          expect(text).toContain('Nobody turned it down or stopped it.')
+          expect(text).toContain('The answer it waited for had arrived, but it was not used.')
+          expect(text).toContain('Make the call again')
+        },
+      ]).finally(() => {
+        shipped.next = 'same'
+      })
       expect(exits).toEqual([0, 0])
     },
   )

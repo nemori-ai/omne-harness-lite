@@ -23,6 +23,7 @@ it('captures actual declared asset targets and never invents a runtime selection
   expect(fact.views).toHaveLength(1)
   expect(fact.views[0]).toMatchObject({
     target,
+    asset: { category: 'service', name: 'example' },
     definition: { items: [{ id: 'enabled', default: { kind: 'value', value: false } }] },
     grants,
     sources: ownerSources('tenant'),

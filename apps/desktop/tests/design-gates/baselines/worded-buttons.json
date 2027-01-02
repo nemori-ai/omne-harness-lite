@@ -133,6 +133,15 @@
     "packages/im/im-ui/src/view/exchange-list.tsx | 更早的": {
       "choice": 2
     },
+    "packages/im/im-ui/src/view/look-form.tsx | 不加了": {
+      "commit": 1
+    },
+    "packages/im/im-ui/src/view/look-form.tsx | 加上这一样": {
+      "commit": 1
+    },
+    "packages/im/im-ui/src/view/look-form.tsx | 开一样给他们查": {
+      "primary": 1
+    },
     "packages/im/im-ui/src/view/own-account.tsx | 绑定/换一个码": {
       "commit": 1
     },

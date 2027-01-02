@@ -191,6 +191,7 @@ export type GrantRef = Readonly<{
     holder: string;
     gate: GateRef;
     revision: string;
+    through?: string;
 }> | Readonly<{
     via: 'session-grant';
     holder: string;
@@ -489,6 +490,7 @@ export type GateVerdict = Readonly<{
     kind: 'allowed';
     revision: string;
     layer: GrantLayer;
+    through?: string;
 }> | Readonly<{
     kind: 'prohibited';
     revision: string;

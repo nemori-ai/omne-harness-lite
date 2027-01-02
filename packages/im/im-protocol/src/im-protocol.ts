@@ -35,7 +35,6 @@ const account = object({
   since: { rule: nullable(text) },
   boundAs: { rule: text, optional: true, since: 2 },
 })
-/** `deaf`: in a group it hears only what names the assistant. */
 const platform = object({
   platform: { rule: text },
   title: { rule: words },
@@ -67,6 +66,41 @@ const message = object({
   at: { rule: text },
 })
 
+const field = object({
+  field: { rule: text },
+  says: { rule: words },
+  type: { rule: literal('text', 'number', 'flag', 'other') },
+  needed: { rule: flag },
+})
+const looking = {
+  name: { rule: words },
+  tool: { rule: text },
+  action: { rule: text },
+  seen: { rule: text },
+  fixed: { rule: list(object({ field: { rule: text }, value: { rule: words } })) },
+  asks: { rule: list(text) },
+} as const
+const look = object({ ...looking, target: { rule: text } })
+/** One service the person linked, and what of it can be opened to be looked up for colleagues. `away`: what it can do cannot be told now. `gives`: what comes back of an action; null: the service does not say. `seen`: what the person read of it, as the service wrote it. */
+const service = object({
+  tool: { rule: text },
+  name: { rule: words },
+  reach: { rule: literal('ready', 'away') },
+  actions: {
+    rule: list(
+      object({
+        action: { rule: text },
+        says: { rule: words },
+        takes: { rule: list(field) },
+        gives: {
+          rule: nullable(list(object({ field: { rule: text }, says: { rule: words } }))),
+        },
+        seen: { rule: text },
+      }),
+    ),
+  },
+})
+
 /** How whoever looks for the assistant in one group, or one colleague in private, is answered. `workspace`, `instance`: the one place the assistant may look things up for them; null: none. Whether it may answer by itself is a permission, and stands in the settings under `target`. */
 const briefing = {
   account: { rule: text },
@@ -82,6 +116,7 @@ const brief = object({
   ...briefing,
   target: { rule: text },
   version: { rule: text },
+  looks: { rule: list(look), optional: true, since: 4 },
 })
 const found = object({
   kind: { rule: literal('group', 'private') },
@@ -174,18 +209,33 @@ export const imProtocol = defineProtocol({
       },
       since: 3,
     },
-    /** `version` null: there is none yet. Who is answered in their name, and what is shown to them, only the person says. */
+    /** `version` null: there is none yet. `looks` left out: what was opened stays as it is. `look`: the one that cannot be opened so, and why; `reason` then says what comes closest. Who is answered in their name, and what is shown to them, only the person says. */
     'write-brief': {
       identity: 'login',
       effect: 'commit',
       limit: 'small',
-      body: ruleCodec(object({ ...where, ...briefing, version: { rule: nullable(text) } })),
+      body: ruleCodec(
+        object({
+          ...where,
+          ...briefing,
+          version: { rule: nullable(text) },
+          looks: { rule: list(object(looking)), optional: true, since: 4 },
+        }),
+      ),
       outcomes: {
         succeeded: ruleCodec(object({ brief: { rule: brief } })),
         conflict: ruleCodec(
           object({
             reason: {
               rule: literal('changed', 'empty', 'too-long', 'no-account', 'no-workspace'),
+            },
+            look: {
+              rule: object({
+                name: { rule: words },
+                why: { rule: literal('no-service', 'changed', 'not-whole', 'no-name', 'too-many') },
+              }),
+              optional: true,
+              since: 4,
             },
           }),
         ),
@@ -213,6 +263,14 @@ export const imProtocol = defineProtocol({
       outcomes: { succeeded: ruleCodec(object({ found: { rule: list(found) } })) },
       since: 3,
     },
+    'read-services': {
+      identity: 'login',
+      effect: 'read',
+      limit: 'small',
+      body: ruleCodec(object(where)),
+      outcomes: { succeeded: ruleCodec(object({ services: { rule: list(service) } })) },
+      since: 4,
+    },
   },
   observations: {
     'observe-im': {
@@ -229,4 +287,6 @@ export type ImPlatformView = RuleValue<typeof platform>
 export type ImExchangeView = RuleValue<typeof exchange>
 export type ImMessageView = RuleValue<typeof message>
 export type ImBriefView = RuleValue<typeof brief>
+export type ImLookView = RuleValue<typeof look>
+export type ImServiceView = RuleValue<typeof service>
 export type ImFoundView = RuleValue<typeof found>

@@ -20,6 +20,7 @@ import {
   callFailureText,
   commandArguments,
   defaultResultPolicy,
+  personBlocks,
   renderToolResult,
   type CallFailure,
   type ToolMessageContentBlock,
@@ -272,7 +273,7 @@ export function createRuntimeAuthorExecution(
       }))
       const author = call.operation.author
       const failed = (failure: ProgramCallFailure, cause: 'executor' | 'result') => ({
-        result: failedResult(text, failure),
+        result: failedResult(text, failure, call.outcome),
         terminal: { kind: 'failed', cause, diagnostic: failure.message } satisfies ToolTerminal,
       })
       const unkept = (reason: string) => failed(unkeptResult(call.request, reason), 'result')
@@ -457,15 +458,21 @@ const unclosed = (
       : { kind: 'fault', what: reason, effect: 'unknown' },
   )
 
-/** Beside the words, what the tool told of its effect: the ledger itself never knows that. */
+/** Beside the words, what the tool told of its effect, which the ledger itself never knows, and what it has for a person. */
 function failedResult(
   text: ReturnType<typeof createLocalTextResults>,
   failure: ProgramCallFailure,
+  outcome: Parameters<RuntimeAuthorExecution['settle']>[0]['outcome'],
 ): ReturnType<typeof defaultResultPolicy.judgeResult> {
   const made = text.text(failure.message)
+  const beside = personBlocks(outcome.kind === 'failed' ? outcome.forPerson : undefined)
   return 'failure' in made
     ? made
-    : succeed({ ...made.ok, data: { kind: 'none', failure: programFailureBounded(failure) } })
+    : succeed({
+        ...made.ok,
+        content: [...made.ok.content, ...beside],
+        data: { kind: 'none', failure: programFailureBounded(failure) },
+      })
 }
 
 function isResultRefusal(

@@ -174,6 +174,7 @@ describe('assets-access row', () => {
           ['LoopDefinition', '环定义'],
           ['WorkflowDefinition', '工作流定义'],
           ['converter', '转换件'],
+          ['im-account', 'IM 账号'],
           ['loop-extension', '拓展件'],
           ['mcp', 'MCP'],
           ['model-provider', '模型供应商'],

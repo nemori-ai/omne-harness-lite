@@ -5,6 +5,7 @@ import {
   decodeToolOperationId,
   type Adoption,
   type OperationResolution,
+  type Reply,
   type ResultPage,
   type ToolFailure,
   type ToolLookup,
@@ -20,7 +21,12 @@ import { pageToolResult } from './result-page.ts'
 import { factProgress } from './ledger-facts.ts'
 import { digestOf, mintEvidence } from './evidence.ts'
 import type { Snapshot } from './ledger-decider.ts'
-import type { CallAccount, ResultRecord } from './ledger-store.ts'
+import type {
+  CallAccount,
+  LedgerUsageOfCall,
+  ResultRecord,
+  ToolLedgerStore,
+} from './ledger-store.ts'
 
 export function lookupCall(snapshot: Snapshot, admission: ToolOperationId): ToolLookup {
   const call = snapshot.call
@@ -140,9 +146,19 @@ function invocationChain(snapshot: Snapshot): ToolStartRecord[] {
   return chain
 }
 
-export function readAccount(snapshot: Snapshot): Outcome<CallAccount, ToolFailure> {
-  if (snapshot.call === null) return invalid('call', 'unknown-call')
-  const latest = snapshot.accounts.at(-1)
-  if (latest === undefined) return invalid('call', 'no-account')
-  return succeed(latest.value)
+/** The account of a call; once the sweep dropped its records, from its usage row, which outlives them. */
+export async function readAccount(
+  snapshot: Pick<Snapshot, 'call' | 'accounts'>,
+  store: Pick<ToolLedgerStore, 'usage'>,
+  { tenant, call }: LedgerUsageOfCall,
+): Reply<CallAccount> {
+  if (snapshot.call !== null) {
+    const latest = snapshot.accounts.at(-1)
+    return latest === undefined ? invalid('call', 'no-account') : succeed(latest.value)
+  }
+  const read = await store.usage({ tenant, call })
+  if (read.kind === 'unavailable')
+    return fail({ kind: 'unavailable', dependency: 'ledger-store', diagnostic: read.diagnostic })
+  const [fact] = read.facts
+  return fact === undefined ? invalid('call', 'unknown-call') : succeed(fact.account)
 }

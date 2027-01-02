@@ -1,6 +1,6 @@
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ResultPage } from '@omne-harness/tool-contract'
-import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
+import { isPersonText, type ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 import type { ToolsAccess, ToolsOptions, ToolsReadRuntime } from './tools.ts'
 import { budgetFailure, jsonBytes, shownBytes, type MessageResult } from './tools-results.ts'
 
@@ -42,7 +42,7 @@ export function replyReader<P>(
         bytes = shownBytes({ ...page.value, content: [] })
       } else if (metadata(page) !== signature) return fail(budgetFailure())
       for (const block of page.value.content) {
-        bytes += jsonBytes(block) + (content.length === 0 ? 0 : 1)
+        if (!isPersonText(block)) bytes += jsonBytes(block) + (content.length === 0 ? 0 : 1)
         if (bytes > options.replyMaxBytes) return fail(budgetFailure())
         content.push(structuredClone(block))
       }

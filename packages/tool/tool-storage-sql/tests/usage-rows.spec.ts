@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { LedgerDomain, LedgerUsageQuery } from '@omne-harness/tool'
 import { decodeToolCallId, type ToolCallId } from '@omne-harness/tool-contract'
 import { decodeToolRevision, type ToolUsageFact } from '@omne-harness/tool-contract/provider'
+import { USAGE_OF_CALL } from '../src/worker/schema.ts'
 import {
   domainNameOf,
   openApp,
@@ -119,6 +120,43 @@ describe('the usage rows of the SQL ledger (C18)', () => {
     )
     expect(left).toEqual([])
     expect(calls(await a.store.usage(query()))).toEqual([call('c1')])
+  })
+
+  it('reads the row of one call by the call, swept or not, and never the one another tenant has under the same call', async () => {
+    const a = await app()
+    const undated = fact('c1', null)
+    await written(a, [
+      [TENANT_A, undated],
+      [TENANT_A, fact('c2', T(2))],
+      [TENANT_B, fact('c2', T(3), 'exec-9')],
+    ])
+    const of = (tenant: typeof TENANT_A, name: string) =>
+      a.store.usage({ tenant, call: call(name) })
+    const only = (held: ToolUsageFact) => ({
+      kind: 'page',
+      facts: [held],
+      undated: 0,
+      more: false,
+    })
+    const none = { kind: 'page', facts: [], undated: 0, more: false }
+    expect(await of(TENANT_A, 'c1')).toEqual(only(undated))
+    expect(await of(TENANT_A, 'c2')).toEqual(only(fact('c2', T(2))))
+    expect(await of(TENANT_B, 'c2')).toEqual(only(fact('c2', T(3), 'exec-9')))
+    expect(await of(TENANT_B, 'c1')).toEqual(none)
+    expect(await of(TENANT_A, 'c')).toEqual(none)
+    expect(await of(UNREGISTERED, 'c1')).toEqual(none)
+  })
+
+  it('reads it by the primary key, whatever the number of settled calls', async () => {
+    const a = await app()
+    await written(a, [[TENANT_A, fact('c1', T(1))]])
+    const plan = a.sqlite.inspect(domainNameOf(TENANT_A), `EXPLAIN QUERY PLAN ${USAGE_OF_CALL}`, [
+      textOf(TENANT_A),
+      'c1',
+    ])
+    expect(plan.map(step => step['detail'])).toEqual([
+      expect.stringMatching(/^SEARCH tl_usage USING .*\(tenant=\? AND call=\?\)$/u),
+    ])
   })
 
   it('orders by start then call either way, takes a range and a consumer scope, and counts the undated', async () => {

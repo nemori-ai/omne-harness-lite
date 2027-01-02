@@ -8,6 +8,7 @@ import {
 import { agentNestedActionsKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import type { ConsumerRef } from '@omne-harness/tool-contract'
 import type { ProgramActionAdmission } from '@omne-harness/tool-contract/provider'
 import {
   ToolProgramAdmissionService,
@@ -20,11 +21,13 @@ import {
   type SessionCalls,
   type SlotAccess,
 } from '../../locality/index.ts'
+import { OWNER_ENDED, type LocalInvocationSource } from '@omne-harness/tool-host-local'
 import { AGENT_CONSUMER_OWNER } from '../tool-runtime/access.ts'
+import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 
 const NOT_AN_ACTION =
-  'This Code call was not made directly by an Agent action, so nothing can release what its program does.'
+  'no Agent action made the call that runs this program, so nothing can release what the program does'
 
 /** The topic the process that holds a session judges the nested actions of its Agent run on. */
 export const NESTED_ACTIONS_TOPIC = 'agent.nested-actions'
@@ -102,7 +105,9 @@ class ReleaseProgramAdmission extends ToolProgramAdmissionService<unknown> {
       }, 'agent-host.nested-actions-calls')
     })
     this.admit = async (input, signal) => {
-      const { owner, work, position } = input.request.consumer
+      const found = await madeBy(toolRuntimeHolder(ctx).bundle?.value.programSources(), input)
+      if ('kind' in found) return found
+      const { owner, work, position } = found
       const execution = decodeAgentExecutionId(work)
       const parent = decodeActionId(position)
       if (owner !== AGENT_CONSUMER_OWNER || 'failure' in execution || 'failure' in parent)
@@ -124,6 +129,28 @@ class ReleaseProgramAdmission extends ToolProgramAdmissionService<unknown> {
       return admitThrough(through, { ...asked, session }, signal)
     }
   }
+}
+
+type ProgramCall = Parameters<ProgramActionAdmission<unknown>['admit']>[0]
+type Owners = Pick<LocalInvocationSource<unknown>['programs'], 'ownerOf'>
+
+/** HS-52: the consumer the program's actions belong to. A program called through Tools acts as the Tools call that forwarded it, found in what was kept of both, and only while that one waits. */
+export async function madeBy(
+  owners: Owners | undefined,
+  {
+    principal,
+    tenant,
+    call,
+    request,
+  }: Pick<ProgramCall, 'principal' | 'tenant' | 'call' | 'request'>,
+): Promise<ConsumerRef | NestedActionVerdict> {
+  if (owners === undefined) return away('the source of the calls is away')
+  const owner = await owners.ownerOf({ principal, tenant, call, request })
+  if ('ok' in owner)
+    return owner.ok.kind === 'waits' ? owner.ok.consumer : { kind: 'denied', reason: OWNER_ENDED }
+  return owner.failure.kind === 'denied'
+    ? { kind: 'denied', reason: NOT_AN_ACTION }
+    : away('the call that runs this program could not be verified now')
 }
 
 export const programAdmissionPlugin: Plugin.Object = {

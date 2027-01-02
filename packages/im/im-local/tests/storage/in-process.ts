@@ -3,6 +3,7 @@ import type { ImStore, StoreAnswer, StoreRead } from '@omne-harness/im'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import briefs from '../../src/storage/migration-briefs.ts'
+import jobs from '../../src/storage/migration-jobs.ts'
 import migration from '../../src/storage/migration.ts'
 import cards from '../../src/storage/migration-cards.ts'
 import participant from '../../src/storage/participant.ts'
@@ -29,7 +30,7 @@ export function portOf(db: DatabaseSync) {
 }
 
 export function migrated(db: DatabaseSync): void {
-  for (const each of [migration, cards, briefs]) each.up(portOf(db))
+  for (const each of [migration, cards, briefs, jobs]) each.up(portOf(db))
 }
 
 /**
@@ -98,6 +99,8 @@ export function createInProcessStore(databases = new Map<string, DatabaseSync>()
     opened: (tenant, session) => read(tenant, 'opened', session),
     answering: tenant => read(tenant, 'answering'),
     answered: tenant => read(tenant, 'answered'),
+    job: (tenant, id) => read(tenant, 'job', id),
+    jobs: tenant => read(tenant, 'jobs'),
     owing: (tenant, now) => read(tenant, 'owing', now),
   }
 }

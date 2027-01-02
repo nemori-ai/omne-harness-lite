@@ -410,6 +410,16 @@ it('收着的调用行说出它要做什么：工具名后接调用自带的意�
   expect(region.textContent).toContain('command')
 })
 
+it('经 Tools 做的事也说得出为什么：取的是同一句意图', () => {
+  const params = { name: 'Shell', command: 'execute', arguments: { script: 'pnpm build' } }
+  const given = { command: 'execute', intent: '跑一遍构建', params }
+  const block = toolCallBlock('c1', 'Tools', given)
+  render(
+    <ItemView item={first(itemsOf([messageEntry('1', '1', 'assistant', [block])]), 'message')} />,
+  )
+  expect(line(/Tools/).querySelector('.omne-process-intent')?.textContent).toBe('跑一遍构建')
+})
+
 it('动了哪个文件：文件名单占一格，不与目录一起截；停在上面有全路径，不论正文是不是先写的', () => {
   const path = 'packages/很深/的/目录/cart.ts'
   const block = toolCallBlock('c1', 'Files', { command: 'write', params: { text: 'a', path } })

@@ -24,6 +24,8 @@ import { controlProgress } from './control-progress.ts'
 import { decideControl, decideRecordControl } from './ledger-control.ts'
 import { createReleaseCommands } from './ledger-release.ts'
 import { settleLostWith } from './ledger-lost.ts'
+import { decideRecordStart } from './ledger-record-start.ts'
+import { decideRefusedResume } from './ledger-refused-resume.ts'
 import { closing, controlSubject, createLedgerControls } from './ledger-control-subjects.ts'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -142,6 +144,7 @@ import { settledResultValue } from './ledger-release-plan.ts'
 import { checkSettlement } from './ledger-settlement.ts'
 import { excluded, excludedSince, exclusionRecord } from './ledger-exclusion.ts'
 import type { ToolLedgerAction, ToolLedgerGuards } from './ledger-guards.ts'
+import { startQualifier } from './ledger-start-permission.ts'
 import { createLedgerContent, fixResultInput } from './ledger-content.ts'
 import { createLedgerBodyFaces } from './ledger-body-reads.ts'
 import { createQueueReconciler } from './ledger-queue.ts'
@@ -166,7 +169,6 @@ import {
   decideQueueReady,
   decideQueueRelease,
   decideQueueRequeue,
-  decideRecordStart,
   decideLedgerRejected,
   decideRejectPending,
   missingEntry,
@@ -393,7 +395,7 @@ export function createToolLedger<P, B extends ContentBlock>(
   const query = async <T>(
     input: unknown,
     action: ToolLedgerAction,
-    project: (snapshot: Snapshot, checked: CallInput<P>) => Outcome<T, ToolFailure>,
+    project: (snapshot: Snapshot, checked: CallInput<P>) => Outcome<T, ToolFailure> | Reply<T>,
   ): Reply<T> => {
     const checked = await entry(input, action)
     if ('failure' in checked) return checked
@@ -925,30 +927,7 @@ export function createToolLedger<P, B extends ContentBlock>(
     )
   }
 
-  const qualifyStart = async (
-    context: WriteEntry<P>,
-    request: FixedToolRequest,
-  ): Promise<Outcome<void, ToolFailure>> => {
-    let verdict: Awaited<ReturnType<typeof guards.starts.qualifyStart>>
-    try {
-      verdict = await guards.starts.qualifyStart({
-        principal: context.principal,
-        tenant: context.tenant,
-        call: context.call,
-        request,
-      })
-    } catch {
-      return unavailable('start-guard', thrown('start-guard'))
-    }
-    if (verdict.kind === 'allowed') return succeed(undefined)
-    if (verdict.kind === 'refused')
-      return fail({
-        kind: 'unsupported',
-        adoption: request.availability.definition.adoption,
-        reason: `the start is not permitted now: ${verdict.reason}`,
-      })
-    return unavailable('start-guard', verdict.diagnostic)
-  }
+  const qualifyStart = startQualifier(guards.starts)
 
   const prepareStart: ToolCommands<P, B>['prepareStart'] = async input => {
     const context = await writeEntry(input)
@@ -964,7 +943,7 @@ export function createToolLedger<P, B extends ContentBlock>(
       const record = gated.ok
       const refused = refuseStart(record)
       if ('failure' in refused) return refused
-      const permitted = await qualifyStart(context.ok, record.request)
+      const permitted = await qualifyStart(context.ok, record.request, 'start')
       if ('failure' in permitted) return permitted
       const held = await transactQueue(
         queueDomain(context.ok.tenant, record.request),
@@ -1021,26 +1000,28 @@ export function createToolLedger<P, B extends ContentBlock>(
     return releaseQueue(context.ok, record.ok, settled.ok)
   }
 
-  const settleRejected: ToolLedgerRejections<P>['settle'] = async input => {
-    const context = await writeEntry(input)
-    if ('failure' in context) return context
-    const reason: unknown = Reflect.get(input, 'reason')
-    if (typeof reason !== 'string' || reason.length === 0) return invalid('reason', 'type')
-    const command = { ...writeCommand(context.ok, { reason }), reason }
-    const before = await peek(context.ok)
-    if ('failure' in before) return before
-    const record = recordOf(before.ok)
-    if ('failure' in record) return record
-    const settled = await settleSynthetic(
-      context.ok,
-      'write',
-      command.inputDigest,
-      (snapshot, mint, prepared) => decideLedgerRejected(snapshot, command, prepared, mint),
-      before.ok.revision,
-    )
-    if ('failure' in settled) return settled
-    return releaseQueue(context.ok, record.ok, settled.ok)
-  }
+  const settlingRejected =
+    (decide: typeof decideLedgerRejected): ToolLedgerRejections<P>['settle'] =>
+    async input => {
+      const context = await writeEntry(input)
+      if ('failure' in context) return context
+      const reason: unknown = Reflect.get(input, 'reason')
+      if (typeof reason !== 'string' || reason.length === 0) return invalid('reason', 'type')
+      const command = { ...writeCommand(context.ok, { reason }), reason }
+      const before = await peek(context.ok)
+      if ('failure' in before) return before
+      const record = recordOf(before.ok)
+      if ('failure' in record) return record
+      const settled = await settleSynthetic(
+        context.ok,
+        'write',
+        command.inputDigest,
+        (snapshot, mint, prepared) => decide(snapshot, command, prepared, mint),
+        before.ok.revision,
+      )
+      if ('failure' in settled) return settled
+      return releaseQueue(context.ok, record.ok, settled.ok)
+    }
 
   const beginSegment = async (
     context: WriteEntry<P>,
@@ -1318,7 +1299,7 @@ export function createToolLedger<P, B extends ContentBlock>(
       const record = gated.ok
       const refused = refuseResume(before.ok, record, checkpoint.ok)
       if ('failure' in refused) return refused
-      const permitted = await qualifyStart(context.ok, record.request)
+      const permitted = await qualifyStart(context.ok, record.request, 'resume')
       if ('failure' in permitted) return permitted
       const domain = queueDomain(context.ok.tenant, record.request)
       const step = { call: context.ok.call, operation: command.operation }
@@ -1733,7 +1714,7 @@ export function createToolLedger<P, B extends ContentBlock>(
       query(input, 'read-wait', () => unsupported('wait', 'waits, decisions and resources')),
     diagnostics: input =>
       query(input, 'read-diagnostics', () => unsupported('diagnostics', PROCESS_READS)),
-    account: input => query(input, 'account', snapshot => readAccount(snapshot)),
+    account: input => query(input, 'account', (snapshot, at) => readAccount(snapshot, store, at)),
     content: createLedgerContent({
       bodyBytes: bodyReads.bytes,
       adoption: toolLedgerAdoption,
@@ -1856,7 +1837,10 @@ export function createToolLedger<P, B extends ContentBlock>(
     reads: Object.freeze(reads),
     admissions: Object.freeze(admissions),
     queues: Object.freeze(queues),
-    rejections: Object.freeze({ settle: settleRejected }),
+    rejections: Object.freeze({
+      settle: settlingRejected(decideLedgerRejected),
+      refusedResume: settlingRejected(decideRefusedResume),
+    }),
     facts: Object.freeze({
       read: async input => {
         const context = judgeCallInput<P>(input, 'recover')

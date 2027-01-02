@@ -167,6 +167,14 @@ function viewOf(view: SettingView): WireView {
           : { effective: view.effective }),
         bound: view.bound,
         editable: view.editable,
+        ...(view.unasked === undefined
+          ? {}
+          : {
+              unasked: view.unasked.map(({ by, target }) => ({
+                by,
+                ...(target === undefined ? {} : { target }),
+              })),
+            }),
       }
     case 'secret':
       return {

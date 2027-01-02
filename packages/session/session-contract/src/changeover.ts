@@ -2,6 +2,7 @@ import { judgeMessage, type Message, type SystemReminderMessage } from '@omne-ha
 import { encodeEntry } from './entries.ts'
 import type { HistoryEntry } from './faces.ts'
 import type { DurableEvidence, InputId, RunId } from './identity.ts'
+import { untaken } from './input-leases.ts'
 import { admitDerivedOf, type AdmittedSource, type IntakeTerms } from './input-sources.ts'
 import type { EncodedEntry } from './judgments.ts'
 import { loopSelection } from './loop-selection.ts'
@@ -62,14 +63,15 @@ export type Closing = Readonly<{ paused: boolean; terms: IntakeTerms['derived'] 
 
 /** What the next session goes on with: nothing after a stop, and nothing after a paused unit where nobody is there to go on. */
 function goesOnWith(
-  { goingOn, pending, attendance }: WorkSnapshot,
+  snapshot: WorkSnapshot,
   { run, outcome }: RunTerminal,
   source: DurableEvidence,
   { paused, terms }: Closing,
 ): GoesOn | typeof NO_SOURCE | null {
+  const { goingOn, attendance } = snapshot
   if (outcome !== 'handed-off' || (paused && attendance === 'unattended')) return null
   // A Run that never took the input it went on with leaves it waiting: that one goes on again.
-  if (goingOn !== undefined && pending.includes(goingOn.input))
+  if (goingOn !== undefined && untaken(snapshot).includes(goingOn.input))
     return { input: goingOn.input, admitted: null }
   const from = admitDerivedOf(terms, 'goes-on', {})
   if (from === null) return NO_SOURCE

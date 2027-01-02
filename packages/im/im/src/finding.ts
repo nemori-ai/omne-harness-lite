@@ -50,6 +50,18 @@ export async function exchangeIn(
     : done(read.value)
 }
 
+/** The one talk a conversation answers in the name of the person, however it stands. */
+export async function answeredIn(
+  store: Pick<Deps['store'], 'answeredBy'>,
+  tenant: string,
+  session: string,
+): Promise<ImOutcome<Exchange>> {
+  const read = await store.answeredBy(tenant, session)
+  if (read.kind !== 'read') return UNAVAILABLE
+  const mine = read.value.find(({ home }) => home?.kind === 'reply')
+  return mine === undefined ? refused({ kind: 'answers-nobody' }) : done(mine)
+}
+
 type Going = Readonly<{ used: Used; exchange: Exchange }>
 type Starting = Readonly<{
   used: Used

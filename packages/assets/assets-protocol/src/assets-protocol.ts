@@ -352,6 +352,11 @@ const settingView = {
       undeclared: { rule: boolean, optional: true, since: 20 },
       bound: { rule: nullable({ kind: 'array', item: text }) },
       editable: { rule: editable },
+      unasked: {
+        rule: array(object({ by: { rule: text }, target: { rule: text, optional: true } })),
+        optional: true,
+        since: 21,
+      },
     }),
     object({
       ...head,

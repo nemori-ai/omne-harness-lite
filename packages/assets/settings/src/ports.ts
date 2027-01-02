@@ -26,6 +26,8 @@ export type SettingsGrant = Readonly<{
 }>
 export type SettingsTargetView = Readonly<{
   target: SettingsTarget
+  /** The asset of an asset target, by its holding at the moment of the capture; an independent target has none. */
+  asset?: Readonly<{ category: string; name: string }>
   enabled: boolean
   sources: readonly SettingsSourceDescriptor[]
   definitionRef: SettingsDefinitionRef

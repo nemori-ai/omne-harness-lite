@@ -18,6 +18,7 @@ export const imPolicySchema = z.strictObject({
       waitMs: ms(0).default(MINUTE),
       givenUpMs: ms().default(MINUTE),
       keptMs: ms().default(14 * DAY),
+      jobMs: ms().default(15_000),
     })
     .prefault({}),
   link: z
@@ -25,6 +26,8 @@ export const imPolicySchema = z.strictObject({
       /** How long before an account that could not be linked is tried again, twice as long each time. */
       againMs: ms().default(5_000),
       againAtMostMs: ms().default(10 * MINUTE),
+      /** How often a platform that is asked for what came is asked. */
+      pullMs: ms().default(10_000),
       /** How long nothing can be heard before the person is told. */
       awayMs: ms().default(10 * MINUTE),
     })

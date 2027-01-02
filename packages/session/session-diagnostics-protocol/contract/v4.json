@@ -4,11 +4,12 @@
     "2": "sha256:ad6a09a0dad8c1f0960003b95a59019b7d326908b3dfafcf5767238ed99bc9a3",
     "3": "sha256:d416324913cc0b0b9e7d1717c994cd90bd8d35d4bdbf22959ad74c1d10e72372",
     "4": "sha256:5e1aac4495bb14f4efd0a8b2c61008c3966bb94b16f689d7cd1b3ac11281fe46",
-    "5": "sha256:09749900ffaba5c44349e744a532ed3c8d1481927456933f7825bfb1d2a97525"
+    "5": "sha256:09749900ffaba5c44349e744a532ed3c8d1481927456933f7825bfb1d2a97525",
+    "6": "sha256:3d708d49b6f25e27ab1ea7f8595973ed57363e267c5a78766a50a30b046c2e88"
   },
   "major": 4,
   "name": "session-diagnostics",
-  "revision": 5,
+  "revision": 6,
   "rules": {
     "observations": {},
     "operations": {
@@ -1719,6 +1720,13 @@
                                             },
                                             {
                                               "fields": {
+                                                "field": {
+                                                  "optional": true,
+                                                  "rule": {
+                                                    "kind": "text"
+                                                  },
+                                                  "since": 6
+                                                },
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
@@ -1726,6 +1734,13 @@
                                                       "request-rejected"
                                                     ]
                                                   }
+                                                },
+                                                "reason": {
+                                                  "optional": true,
+                                                  "rule": {
+                                                    "kind": "text"
+                                                  },
+                                                  "since": 6
                                                 }
                                               },
                                               "kind": "object"

@@ -26,6 +26,8 @@ export type ToolsExecuteAnswer =
       reason: 'waiting' | 'suspended' | 'background' | 'commit-unknown'
       /** What comes of the target is handed on when it ends: nobody has to read it again. */
       told?: true
+      /** What the tool said, when the target was taken, of the way this call goes. */
+      note?: string
     }>
   /** The target did not run and never will: it may be called again. */
   | Readonly<{ kind: 'not-executed'; parent: ToolInvocationRef }>

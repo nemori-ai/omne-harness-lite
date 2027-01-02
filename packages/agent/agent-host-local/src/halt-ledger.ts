@@ -3,8 +3,13 @@ import type { AgentExecutionId, Failure } from '@omne-harness/agent-contract'
 export const DEFAULT_HALT_LIMIT = 3
 export const HALT_LEDGER_EXECUTIONS = 256
 
-/** `closing`: the drive stopped while it closed the record out, not while it advanced it. */
-export type Halt = Readonly<{ step: string | null; failure: Failure['kind']; closing: boolean }>
+/** `closing`: the drive stopped while it closed the record out, not while it advanced it. `said`: words for the person, where the failure has some. */
+export type Halt = Readonly<{
+  step: string | null
+  failure: Failure['kind']
+  closing: boolean
+  said?: string
+}>
 
 export type HaltLedger = Readonly<{
   record(execution: AgentExecutionId, halt: Halt): void
@@ -26,9 +31,9 @@ export function createHaltLedger(
   const reached = (execution: AgentExecutionId): string | null => {
     const streak = streaks.get(execution)
     if (streak === undefined || streak.count < policy.limit) return null
-    const { step, failure } = streak.last
+    const { step, failure, said } = streak.last
     const where = step === null ? 'before the first step' : `at ${step}`
-    return `halted ${String(streak.count)} times ${where} on ${failure}`
+    return `halted ${String(streak.count)} times ${where} on ${failure}${said === undefined ? '' : `: ${said}`}`
   }
   return {
     record(execution, halt) {

@@ -1,5 +1,6 @@
 import type { GovernanceDefinitionRef } from '@omne-harness/governance-contract'
 import type { PermissionConstraint } from '@omne-harness/permissions'
+import type { ActingDefinition } from './agent-permission-bound.ts'
 import type { AuthorizationConsumer } from '@omne-harness/session-contract'
 import type {
   SessionAuthorizations,
@@ -16,6 +17,7 @@ export type QualifiedOrigin = Readonly<{
   /** Read with the session row for that place; never part of the permission basis. */
   authorizations: SessionAuthorizations
   constraints: readonly PermissionConstraint[]
+  acting?: ActingDefinition
 }>
 
 export type PermissionQualification =

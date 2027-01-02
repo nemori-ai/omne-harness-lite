@@ -87,6 +87,15 @@ export {
   type InheritedCategory,
   type InheritedLayer,
 } from './inheritance.ts'
+export {
+  LET_THROUGH_LIMIT,
+  NAMED_EXTENSION_CATEGORY,
+  definitionSwitches,
+  letThroughItemOf,
+  namedExtensionsOf,
+  programItemOf,
+  type LetThroughRequest,
+} from './let-through.ts'
 export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensions.ts'
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts'
 export {

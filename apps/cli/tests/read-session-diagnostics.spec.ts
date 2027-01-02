@@ -539,6 +539,11 @@ describe('read-session-diagnostics', () => {
               ended('run-c', { kind: 'no-reply', cause: null, upstreamStatus: null }),
               ended('run-e', { kind: 'cannot-fit', reason: 'after-compaction' }),
               ended('run-f', { kind: 'request-rejected' }),
+              ended('run-i', {
+                kind: 'request-rejected',
+                field: 'meter./messages/1/blocks/0',
+                reason: 'orphan-tool-call',
+              }),
               ended('run-g', { kind: 'guard' }),
               ended('run-h', { kind: 'compaction-invalid' }),
               dispatches,
@@ -557,6 +562,7 @@ describe('read-session-diagnostics', () => {
         '  reason: no-reply unknown unknown',
         '  reason: cannot-fit after-compaction',
         '  reason: request-rejected',
+        '  reason: request-rejected meter./messages/1/blocks/0 orphan-tool-call',
         '  reason: guard',
         '  reason: compaction-invalid',
       ])

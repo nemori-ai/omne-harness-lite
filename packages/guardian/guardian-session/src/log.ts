@@ -51,6 +51,7 @@ const textsOf = (blocks: readonly Block[]): readonly string[] =>
   (blocks as readonly Shown[])
     .filter(isTheirs)
     .flatMap(({ text }) => (typeof text === 'string' ? [text] : []))
+const isToldToModel = ({ visibility }: Block): boolean => visibility?.toModel !== false
 const WORDLESS = '（只有图片、文件或录音，没有文字）'
 
 const SHORT = 24
@@ -102,7 +103,7 @@ function answered(draft: Draft, { id: entry, atMs, payload }: LogEntry): void {
   if (head?.kind !== 'tool_result' || typeof head.callId !== 'string') return
   const call = draft.calls.get(head.callId)
   if (call === undefined) return
-  const [first = '', ...more] = textsOf(rest)
+  const [first = '', ...more] = textsOf(rest.filter(isToldToModel))
   const outcome = fieldsOf(head)['outcome']
   if (outcome === 'denied') {
     if (first.includes(GUIDANCE) && more.length > 0)

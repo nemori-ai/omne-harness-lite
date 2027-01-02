@@ -102,6 +102,25 @@ it('gives a caller that is no program what the tool told of its failure, beside 
   }
 })
 
+it('TL-103 keeps what a failed call has for a person beside its words, and gives it to no model and no program', async () => {
+  const forPerson = { id: 'omne.call-children', text: '{"calls":[],"more":0}' }
+  const world = await fixture(async () => {
+    throw new ToolCallError({ kind: 'reported', text: 'the program threw', forPerson })
+  })
+  try {
+    const { value } = await world.settled(
+      accepted(await world.api.invoke(world.invocation('kept'))),
+    )
+    expect(value.content).toMatchObject([
+      { visibility: { toHuman: true, toModel: true }, text: 'the program threw' },
+      { ...forPerson, visibility: { toHuman: true, toModel: false } },
+    ])
+    expect(JSON.stringify(value.data)).not.toContain('calls')
+  } finally {
+    await world.close()
+  }
+})
+
 it('ends a call as a failed result when the tool ran and gave no result that its caller can take', async () => {
   const world = await fixture(async () => {
     throw new ToolCallError({ kind: 'fault', what: 'it gave no value', effect: 'done' }, 'result')

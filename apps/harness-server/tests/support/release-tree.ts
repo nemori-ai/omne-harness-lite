@@ -1,4 +1,4 @@
-import { textsOf } from './texts.ts'
+import { modelTextsOf, textsOf } from './texts.ts'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -1388,7 +1388,7 @@ export { pollUntil, textsOf }
 export const toolResults = (entries: readonly Entry[]): string[] =>
   entries
     .filter(entry => entry.kind === 'message.tool')
-    .map(entry => textsOf(entry.payload).join('\n'))
+    .map(entry => modelTextsOf(entry.payload).join('\n'))
 
 export async function answerCard(tree: ReleaseTree, session: string, text: string): Promise<void> {
   const [item] = await pollUntil(

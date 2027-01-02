@@ -271,6 +271,7 @@ describe('the functions of the tools a program names', () => {
       const sourced = {
         owns: (_access: unknown, name: string) => name.startsWith('probe__'),
         entry: () => undefined,
+        look: () => Promise.reject(new Error('only a call that waited asks its source')),
       }
       const ports = portsOf(world, { catalog: () => catalog, sourced: () => sourced })
       // A program of a thousand identifiers that names two tools.

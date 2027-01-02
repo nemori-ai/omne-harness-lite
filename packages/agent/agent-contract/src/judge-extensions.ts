@@ -71,6 +71,7 @@ const declaration = z.strictObject({
   implementation,
   onError: z.enum(['ignore', 'record', 'treat_as_veto']).optional(),
   unavailability: z.enum(['skip', 'veto']).optional(),
+  onlyWhereNamed: z.literal(true).optional(),
 })
 
 // A package published on its own may name a point a loop declares; its side is the loop's, so is checked when it runs.
@@ -212,6 +213,7 @@ function acceptedValue<Where extends ExtensionPosition>(
     implementation: copyImplementation(value.implementation),
     ...(value.onError === undefined ? {} : { onError: value.onError }),
     ...(value.unavailability === undefined ? {} : { unavailability: value.unavailability }),
+    ...(value.onlyWhereNamed === undefined ? {} : { onlyWhereNamed: value.onlyWhereNamed }),
   })
 }
 

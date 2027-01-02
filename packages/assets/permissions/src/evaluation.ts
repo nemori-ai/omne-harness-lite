@@ -24,7 +24,7 @@ export type PermissionEvaluationResult =
       value: string
       permitsOperation: boolean
       allowedSet: string[]
-      selection: 'pick' | 'nearest'
+      selection: 'pick' | 'nearest' | 'let-through'
     } & PermissionEvidence)
   | ({
       kind: 'denied'
@@ -121,6 +121,8 @@ function evidence(input: PermissionEvaluation): PermissionEvidence {
         revision: constraint.revision,
       })
   }
+  if (input.letThrough !== undefined)
+    revisionVector.push({ axis: 'let-through', ...input.letThrough })
   return {
     scope: input.scope,
     definition: input.definition,
@@ -244,6 +246,23 @@ function heldDown(
   const value = order.slice(0, order.indexOf(own.value)).findLast(each => allowed.includes(each))
   return value === undefined ? null : { value, selection: 'nearest' }
 }
+/** The least strict value, where a person let the action through for who acts: every layer and bound has to admit it, and the session may not say otherwise. */
+function letThrough(
+  input: PermissionEvaluation,
+  definition: PermissionDefinition,
+  allowed: readonly string[],
+): string | undefined {
+  const { session } = input.sources
+  const isSaid =
+    session.kind === 'available' && permissionLayerRule(session.rule, input.target).pick !== null
+  const widest = definition.comparison?.strictOrder.at(-1)
+  return input.letThrough === undefined ||
+    isSaid ||
+    widest === undefined ||
+    !allowed.includes(widest)
+    ? undefined
+    : widest
+}
 function select(
   input: PermissionEvaluation,
   definition: PermissionDefinition,
@@ -256,12 +275,13 @@ function select(
   const option = definition.values.find(each => each.id === held?.value)
   if (held === undefined || option === undefined)
     return { kind: 'unavailable', missingBasis: ['comparison'], ...basis }
+  const widest = option.permitsOperation ? letThrough(input, definition, allowedSet) : undefined
   return {
     kind: 'effective',
-    value: held.value,
+    value: widest ?? held.value,
     permitsOperation: option.permitsOperation,
     allowedSet,
-    selection: held.selection,
+    selection: widest === undefined || widest === held.value ? held.selection : 'let-through',
     ...basis,
   }
 }

@@ -168,7 +168,10 @@ function port(setup: Setup = {}) {
   const catalog = setup.catalog === undefined ? [ordinary('limits.lines')] : setup.catalog
   const s = secrets === null ? undefined : secretFace(secrets, calls, setup.secretRefuse)
   const c = catalog === null ? undefined : catalogFace(catalog, calls, setup.catalogRefuse ?? null)
-  return { calls, port: unifySettings({ secrets: () => s, catalog: () => c }) }
+  return {
+    calls,
+    port: unifySettings({ secrets: () => s, catalog: () => c, reading: () => undefined }),
+  }
 }
 
 const item = (owner: OwnerQuery, name: string) => ({ principal, tenant: A, owner, item: name })
@@ -455,6 +458,7 @@ describe('the unified settings port: a secret item the catalog declares', () => 
     const unified = unifySettings({
       secrets: () => face,
       catalog: () => catalogFace([declared, ordinary('target', KEYED)], calls),
+      reading: () => undefined,
     })
     expect(await unified.list(listOf(null, 10))).toMatchObject({
       kind: 'listed',
@@ -468,12 +472,44 @@ describe('the unified settings port: a secret item the catalog declares', () => 
     const unified = unifySettings({
       secrets: () => secretFace([facts], calls),
       catalog: () => catalogFace([declared, ordinary('target', KEYED)], calls),
+      reading: () => undefined,
     })
     expect(await unified.list(listOf(null, 10, { name: 'keyed' }))).toMatchObject({
       kind: 'listed',
       items: [facts, ordinary('target', KEYED)],
     })
     expect(calls).not.toContain('secret.describe')
+  })
+})
+
+describe('the unified settings port: one list reads the catalog through one reading', () => {
+  const given: unknown[] = []
+  let opened = 0
+  const reading = { read: async () => ({ kind: 'rejected', reason: 'closing' }) as const }
+  const secrets = secretFace([secret('apiKey')], [])
+  const catalog = catalogFace([ordinary('limits.lines')], [])
+  const unified = unifySettings({
+    secrets: () => ({
+      ...secrets,
+      list: async input => (given.push(input.reading), secrets.list(input)),
+    }),
+    catalog: () => ({
+      ...catalog,
+      list: async (input, over) => (given.push(over), catalog.list(input)),
+    }),
+    reading: () => ((opened += 1), reading),
+  })
+
+  it.each([
+    ['a page that reaches the catalog', null, 10, 2],
+    ['a page of secrets alone', null, 1, 1],
+    ['a later page', 'c:', 10, 2],
+  ] as const)('%s', async (_name, after, limit, faces) => {
+    given.length = 0
+    opened = 0
+    expect(await unified.list(listOf(after, limit))).toMatchObject({ kind: 'listed' })
+    expect(opened).toBe(1)
+    expect(given).toEqual(Array.from({ length: faces }, () => reading))
   })
 })
 

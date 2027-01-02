@@ -44,6 +44,27 @@
     padding-block: var(--omne-space-block);
   }
 
+  .im-looks,
+  .im-look-form {
+    display: grid;
+    gap: var(--omne-space-block);
+  }
+
+  .im-look-form {
+    padding-inline-start: var(--omne-space-section);
+  }
+
+  .im-gives {
+    display: grid;
+    gap: var(--omne-space-inline);
+    padding-inline-start: var(--omne-space-section);
+    list-style: disc;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-ui);
+    overflow-wrap: anywhere;
+  }
+
+  .im-look-field,
   .im-brief-find,
   .im-brief-ends {
     display: flex;
@@ -60,7 +81,7 @@
   }
 
   .im-code > code {
-    color: var(--omne-ink);
+    color: var(--omne-ink-primary);
     font-family: var(--omne-font-mono);
     user-select: all;
   }

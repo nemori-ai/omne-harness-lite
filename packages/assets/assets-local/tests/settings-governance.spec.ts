@@ -68,6 +68,20 @@ async function open(options: { registry?: boolean } = {}) {
 afterEach(async () => {
   for (const w of opened.splice(0)) await w.close()
 })
+it('a capture names the asset of each asset target by its holding, in the one commit that reads it; an independent target has none', async () => {
+  const w = await open()
+  opened.push(w)
+  const basis = await w.catalog.read(w.principal, { ...w.view, targets: [] })
+  if ('kind' in basis) throw new Error(basis.reason)
+  expect(
+    basis.views
+      .map(({ target, asset }) => ({ kind: target.kind, asset }))
+      .sort((a, b) => a.kind.localeCompare(b.kind)),
+  ).toEqual([
+    { kind: 'asset', asset: { category: 'service', name: 'example' } },
+    { kind: 'independent', asset: undefined },
+  ])
+})
 it('uses one public application for standalone and real asset targets with real Identity', async () => {
   const w = await open()
   opened.push(w)

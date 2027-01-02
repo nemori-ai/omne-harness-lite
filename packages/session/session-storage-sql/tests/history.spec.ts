@@ -156,6 +156,33 @@ describe('history paging', () => {
   })
 })
 
+describe('history asked which and when, not what', () => {
+  it('leaves the message of a row out, on every page of the walk', async () => {
+    const a = await seeded()
+    const asked = {
+      kinds: ['message.user'],
+      from: null,
+      direction: 'forward',
+      pageBytes: 1,
+    } as const
+    const walked = async (more: object): Promise<readonly (readonly [string, string])[]> => {
+      const rows: [string, string][] = []
+      let page = ok<Page>(await a.port.history.begin({ ...a.access(TENANT_A), ...asked, ...more }))
+      for (;;) {
+        for (const row of page.entries) rows.push([row.id, JSON.stringify(row)])
+        if (page.next === null) return rows
+        page = ok<Page>(await next(a, page.next))
+      }
+    }
+    const whole = await walked({})
+    const lean = await walked({ withoutMessages: true })
+    expect(whole.length).toBeGreaterThanOrEqual(3)
+    expect(lean.map(([id]) => id)).toEqual(whole.map(([id]) => id))
+    expect(whole.every(([, text]) => text.includes('"blocks"'))).toBe(true)
+    expect(lean.filter(([, text]) => text.includes('"blocks"'))).toEqual([])
+  })
+})
+
 describe('the continuation token of history.next', () => {
   async function firstCursor(a: App): Promise<string> {
     const page = ok<Page>(await begin(a, 1))

@@ -1,4 +1,4 @@
-import type { Exchange } from '@omne-harness/im-contract'
+import type { Exchange, Job } from '@omne-harness/im-contract'
 import type { Sending, ShownCard, Word, WriteCommand, WriteResult } from '@omne-harness/im'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 
@@ -10,7 +10,7 @@ const one = (port: SqlPort, sql: string, params: readonly SqlValue[]): SqlValue 
 
 /** Whether something was written since this was decided, or it is there already. */
 function standing(port: SqlPort, command: WriteCommand): Exclude<WriteResult, 'written'> | null {
-  const { exchange, expects, sending, word, brief, unbriefs } = command
+  const { exchange, expects, sending, word, brief, unbriefs, job } = command
   if (exchange !== undefined) {
     const version = one(port, 'SELECT version FROM im_exchange WHERE id = ?', [exchange.id])
     if (Number(version ?? 0) !== exchange.version) return 'stale'
@@ -22,6 +22,10 @@ function standing(port: SqlPort, command: WriteCommand): Exclude<WriteResult, 'w
   if (sending !== undefined) {
     const revision = one(port, 'SELECT revision FROM im_sending WHERE id = ?', [sending.id])
     if (Number(revision ?? 0) !== sending.revision) return 'stale'
+  }
+  if (job !== undefined) {
+    const revision = one(port, 'SELECT revision FROM im_job WHERE id = ?', [job.id])
+    if (Number(revision ?? 0) !== job.revision) return 'stale'
   }
   const judged = brief ?? unbriefs
   if (judged !== undefined) {
@@ -94,6 +98,14 @@ const putCard = (port: SqlPort, card: ShownCard): void =>
     [card.mark, card.account, card.card, card.message, card.state, card.at, JSON.stringify(card)],
   )
 
+function putJob(port: SqlPort, job: Job): void {
+  const next = { ...job, revision: job.revision + 1 }
+  port.execute(
+    'INSERT OR REPLACE INTO im_job (id, revision, state, due, at, job) VALUES (?, ?, ?, ?, ?, ?)',
+    [next.id, next.revision, next.state, next.due, next.at, JSON.stringify(next)],
+  )
+}
+
 /** What a command says of who is answered in the name of the person, and from which conversation. */
 function putBriefs(port: SqlPort, { brief, unbriefs, opened }: WriteCommand): void {
   if (brief !== undefined) {
@@ -135,6 +147,7 @@ export function applied(port: SqlPort, command: WriteCommand): WriteResult {
   if (sending !== undefined) putSending(port, sending)
   if (account !== undefined) putAccount(port, account)
   if (command.card !== undefined) putCard(port, command.card)
+  if (command.job !== undefined) putJob(port, command.job)
   putBriefs(port, command)
   for (const owed of command.owes ?? [])
     port.execute('INSERT OR IGNORE INTO im_owed (id, owed) VALUES (?, ?)', [
@@ -154,5 +167,6 @@ export function forgotten(port: SqlPort, before: string): number {
     before,
   ])
   port.execute("DELETE FROM im_card WHERE state = 'ended' AND at < ?", [before])
+  port.execute("DELETE FROM im_job WHERE state = 'over' AND at < ?", [before])
   return count
 }

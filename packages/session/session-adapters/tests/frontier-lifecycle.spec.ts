@@ -20,7 +20,7 @@ import {
 } from './fixtures/progression.ts'
 import { askedOf, commitOf, nextCall, read } from './fixtures/loop-writes.ts'
 
-it('interprets an old taken before selecting a successor and never admits the same input twice', async () => {
+it('interprets an old taken before selecting a successor, which takes again what the failed Run gave back', async () => {
   const s = await scene('old-taken')
   await take(s)
   await failRun({ access: s.access, port: s.backend.transactions })
@@ -28,8 +28,8 @@ it('interprets an old taken before selecting a successor and never admits the sa
   const successor = ok(await start(s)),
     snapshot = ok(await s.backend.transactions.readWork(s.access))
   expect(successor.execution).not.toBe(s.execution)
-  expect(successor.initial.id).toBe('input-2')
-  expect(snapshot.pending).toEqual(['input-2'])
+  expect(successor.initial.id).toBe('input-1')
+  expect(snapshot.pending).toEqual(['input-1', 'input-2'])
   expect(
     s.backend.controls
       .entriesOf(s.access.tenant, s.access.session)
