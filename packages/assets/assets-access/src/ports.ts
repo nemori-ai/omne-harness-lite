@@ -61,6 +61,39 @@ export type Editable =
 export type SecretState = 'unset' | 'available' | 'revoked' | 'unreadable'
 type Layer = 'default' | 'organization' | 'tenant'
 
+type OrdinaryFacts = Readonly<{
+  kind: 'ordinary'
+  valueSchema: SettingJson
+  default: Presence
+  own: Presence
+  effective: Readonly<{ value: Presence; source: Layer | null }>
+  lockedBy: 'organization' | null
+  editable: Editable
+  enumLabels?: readonly Readonly<{ value: SettingJson; title: string; description: string }>[]
+  unit?: string
+  experiment?: Readonly<{ consequence: string; impact: string }>
+  retired?: Readonly<{ reason: string; now: string }>
+}>
+type PermissionFacts = Readonly<{
+  kind: 'permission'
+  choices: readonly Readonly<{
+    value: string
+    label: string
+    description: string
+    permitsOperation: boolean
+  }>[]
+  default: string
+  own: string | null
+  targets: readonly Readonly<{ target: string; pick: string }>[]
+  effective:
+    | Readonly<{ kind: 'value'; value: string; source: Layer }>
+    | Readonly<{ kind: 'prohibited'; by: 'organization' | 'tenant' }>
+    | Readonly<{ kind: 'empty-bound' }>
+    | Readonly<{ kind: 'undeclared' }>
+  bound: readonly string[] | null
+  editable: Editable
+}>
+
 export type SettingView = Readonly<{
   owner: Owner
   item: string
@@ -74,40 +107,17 @@ export type SettingView = Readonly<{
   }>
 }> &
   (
-    | Readonly<{
-        kind: 'ordinary'
-        valueSchema: SettingJson
-        default: Presence
-        own: Presence
-        effective: Readonly<{ value: Presence; source: Layer | null }>
-        lockedBy: 'organization' | null
-        editable: Editable
-        enumLabels?: readonly Readonly<{ value: SettingJson; title: string; description: string }>[]
-        unit?: string
-        experiment?: Readonly<{ consequence: string; impact: string }>
-        retired?: Readonly<{ reason: string; now: string }>
-      }>
-    | Readonly<{
-        kind: 'permission'
-        choices: readonly Readonly<{
-          value: string
-          label: string
-          description: string
-          permitsOperation: boolean
-        }>[]
-        default: string
-        own: string | null
-        targets: readonly Readonly<{ target: string; pick: string }>[]
-        effective:
-          | Readonly<{ kind: 'value'; value: string; source: Layer }>
-          | Readonly<{ kind: 'prohibited'; by: 'organization' | 'tenant' }>
-          | Readonly<{ kind: 'empty-bound' }>
-          | Readonly<{ kind: 'undeclared' }>
-        bound: readonly string[] | null
-        editable: Editable
-        unasked?: readonly Readonly<{ by: string; target?: string }>[]
-      }>
+    | OrdinaryFacts
+    | (PermissionFacts &
+        Readonly<{ unasked?: readonly Readonly<{ by: string; target?: string }>[] }>)
     | Readonly<{ kind: 'secret'; own: SecretState; official: SecretState; editable: Editable }>
+    | Readonly<{
+        /** What was set of it does not stand under the declaration of now: nothing of it is in force. */
+        kind: 'unsettled'
+        reason: string
+        now: string
+        shown: OrdinaryFacts | PermissionFacts
+      }>
   )
 
 export type SettingInput =

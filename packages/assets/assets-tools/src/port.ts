@@ -49,6 +49,7 @@ export type HeldSetting = Readonly<{ item: string; title: string; revision: stri
       }>
     | Readonly<{ kind: 'secret'; configured: 'yes' | 'no' | 'unknown' }>
     | Readonly<{ kind: 'permission' }>
+    | Readonly<{ kind: 'unsettled' }>
   )
 
 export type SettingWritten =

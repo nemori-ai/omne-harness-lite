@@ -1,4 +1,7 @@
 import {
+  endingControl,
+  endOf,
+  isStopAsked,
   isWaking,
   leavingOf,
   outcomeRequest,
@@ -6,6 +9,11 @@ import {
   type AskerEnd,
   type Place,
 } from '../src/late-outcome-judgments.ts'
+
+/** `at-its-limit`: it came to the longest time it may run in front; `stopped-at-its-limit`: and a stop was under way by then. */
+type ByControl = 'stopped' | 'at-its-limit' | 'stopped-at-its-limit'
+/** `done-though-stopped`: a stop was taken, and it did its work to the end all the same. */
+export type TargetEnd = 'answered' | 'on-its-own' | 'done-though-stopped' | ByControl
 
 /** One rule left out, for the models that must fail. */
 type Slip =
@@ -15,6 +23,10 @@ type Slip =
   | 'saves-before-it-tells'
   | 'nobody-leaves-for-a-broken-asker'
   | 'wakes-for-what-was-stopped'
+  | 'takes-a-cut-in-for-a-stop'
+  | 'takes-a-limit-for-a-stop'
+  | 'forgets-the-stop-before-the-limit'
+  | 'asks-only-how-the-target-ended'
   | 'denies-without-a-seal'
   | 'nobody-leaves-for-an-unsure-asker'
   | 'tells-what-an-archive-took-in'
@@ -35,11 +47,13 @@ export type World = Readonly<{
   /** The registration is under way since the asker started, and does not stop with it. */
   entry: 'to-come' | 'writing' | 'overtaken' | 'over'
   asker: AskerEnd
+  /** A stop or a withdrawal ended the asker, and not a person who cut in. */
+  askedToStop: boolean
   /** The asker said the target did not run and never will. */
   denied: boolean
   marked: boolean
   saved: boolean
-  target: 'open' | 'answered' | 'on-its-own' | 'stopped'
+  target: 'open' | TargetEnd
   leaver: 'idle' | 'marking' | 'sealing' | 'overtaken'
   /** The last step of the delivery of an asker, before that delivery is released: it stays owed until it is done, for whichever process. */
   farewell: 'none' | 'owed' | 'marking' | 'sealing' | 'overtaken' | 'done'
@@ -64,6 +78,8 @@ export type World = Readonly<{
   readByAgent: boolean
   wokenAfterRead: boolean
   wokenByStopped: boolean
+  /** Told without waking, though nobody had stopped anything. */
+  quietThoughNotStopped: boolean
 }>
 
 export const worldOf = (slip: Slip, restarts: number, lostAnswers: number): World => ({
@@ -73,6 +89,7 @@ export const worldOf = (slip: Slip, restarts: number, lostAnswers: number): Worl
   place: 'open',
   entry: 'to-come',
   asker: 'runs',
+  askedToStop: false,
   denied: false,
   marked: false,
   saved: false,
@@ -96,6 +113,7 @@ export const worldOf = (slip: Slip, restarts: number, lostAnswers: number): Worl
   readByAgent: false,
   wokenAfterRead: false,
   wokenByStopped: false,
+  quietThoughNotStopped: false,
 })
 
 const IDLE = { saver: 'idle', saverAsker: 'runs', saverOvertaken: false } as const
@@ -109,6 +127,33 @@ const written = (w: World): World => ({
   saverOvertaken: w.saver !== 'idle',
 })
 
+type Controls = Parameters<typeof endingControl>[1]
+const control = (operation: string, intent: object) =>
+  ({ operation, intent, progress: { kind: 'accepted' } }) as unknown as Controls[number]
+const STOP = control('stop', { kind: 'stop' })
+const LIMIT = control('limit', { kind: 'background', otherwise: 'stop', by: 'limit' })
+const WAY = control('way', { kind: 'background', otherwise: 'withdraw', by: 'new-input' })
+
+/** What ended a call by a control of its record, as the source judges it. */
+function endedBy(slip: Slip, how: ByControl | 'gave-way'): Controls[number] | undefined {
+  const settling = how === 'stopped' ? STOP : how === 'gave-way' ? WAY : LIMIT
+  const isLimit = settling === LIMIT && slip !== 'takes-a-limit-for-a-stop'
+  const cause = isLimit
+    ? ({ kind: 'foreground-limit' } as const)
+    : ({ kind: 'control', operation: settling.operation, withdrawn: false } as const)
+  const isStoppedBefore =
+    how === 'stopped-at-its-limit' && slip !== 'forgets-the-stop-before-the-limit'
+  return endingControl(cause, isStoppedBefore ? [STOP, settling] : [settling])
+}
+function isTargetStopped({ target, slip }: World): boolean {
+  if (target === 'open' || target === 'answered' || target === 'on-its-own') return false
+  if (target === 'done-though-stopped')
+    return slip !== 'asks-only-how-the-target-ended' && isStopAsked([STOP])
+  return endedBy(slip, target) !== undefined
+}
+const wasStopAsked = ({ target }: World): boolean =>
+  target === 'stopped' || target === 'stopped-at-its-limit' || target === 'done-though-stopped'
+
 /** The thread takes one input per request, whichever of its sessions is the present one; archived, it takes none and says so. */
 function arrived(w: World, asker: AskerEnd): World {
   const result = w.slip === 'names-each-try' ? String(w.inputs.length) : 'result'
@@ -117,17 +162,19 @@ function arrived(w: World, asker: AskerEnd): World {
   if (w.archived) return { ...w, onlyKept: true }
   if (w.inputs.includes(request)) return w
   const answered = w.target === 'answered'
-  const targetStopped = w.target === 'stopped'
+  const targetStopped = isTargetStopped(w)
   const wakes =
     w.slip === 'wakes-for-what-was-stopped' || isWaking({ asker, answered, targetStopped })
   const opens = wakes && !w.running
-  const byStopped = targetStopped || (asker === 'stopped' && !answered)
+  const byStopped = wasStopAsked(w) || (w.askedToStop && !answered)
   return {
     ...w,
     inputs: [...w.inputs, request],
     toldOnceDismissed: w.toldOnceDismissed || w.dismissed,
     wakeOwed: w.wakeOwed || opens,
     wokenByStopped: w.wokenByStopped || (opens && byStopped),
+    quietThoughNotStopped:
+      w.quietThoughNotStopped || (!wakes && !w.askedToStop && !wasStopAsked(w)),
   }
 }
 
@@ -146,7 +193,7 @@ export function entryWrites(w: World): World {
   return w.entry === 'writing' ? written({ ...w, entry: 'over', place: 'taken' }) : w
 }
 
-export const targetEnds = (w: World, how: 'answered' | 'on-its-own' | 'stopped'): World =>
+export const targetEnds = (w: World, how: TargetEnd): World =>
   w.place === 'taken' && w.target === 'open' ? { ...w, target: how } : w
 
 /** The asker sees the saved outcome while it still waits. */
@@ -179,7 +226,17 @@ export function leaverIsUnsure(w: World): World {
   return { ...ended({ ...w, lostAnswers: w.lostAnswers - 1 }, 'answered'), farewell }
 }
 
-export const askerIsStopped = (w: World): World => (w.asker === 'runs' ? ended(w, 'stopped') : w)
+const askerEnds = (w: World, how: ByControl | 'gave-way', askedToStop: boolean): World => {
+  if (w.asker !== 'runs') return w
+  const taken = w.slip === 'takes-a-cut-in-for-a-stop' ? 'stopped' : how
+  return ended({ ...w, askedToStop }, endOf('interrupted', endedBy(w.slip, taken)?.intent.kind))
+}
+export const askerIsStopped = (w: World): World => askerEnds(w, 'stopped', true)
+/** A person cuts in: what the asker waits for goes on in the background, or is withdrawn as `targetEnds` has it. */
+export const askerGivesWay = (w: World): World => askerEnds(w, 'gave-way', false)
+/** The asker comes to its longest time, with a stop of it under way or not. */
+export const askerIsAtItsLimit = (w: World, isStopped: boolean): World =>
+  askerEnds(w, isStopped ? 'stopped-at-its-limit' : 'at-its-limit', isStopped)
 
 /** An answer nobody here heard may have been the outcome itself: it is not told again. */
 function leftBehind(w: World): World {

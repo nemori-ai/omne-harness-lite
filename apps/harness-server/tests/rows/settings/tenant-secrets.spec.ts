@@ -32,15 +32,19 @@ const declaredAs = (asset: { category: string; name: string }): DeclaredAsset =>
   },
 })
 
-function settingsWorld(held: readonly DeclaredAsset[] = [], holdingRef?: string) {
+function settingsWorld(
+  held: readonly DeclaredAsset[] = [],
+  holdingRef?: string,
+  rows: readonly unknown[] = [],
+) {
   const asked: string[] = []
   const readings: unknown[] = []
   const described: SecretBindingKey[] = []
   const settings = {
-    items: async (query: object, reading?: unknown) => {
-      asked.push(`items ${JSON.stringify(Object.keys(query).filter(key => key !== 'tenant'))}`)
+    rows: async (query: object, reading?: unknown) => {
+      asked.push(`rows ${JSON.stringify(Object.keys(query).filter(key => key !== 'tenant'))}`)
       readings.push(reading)
-      return []
+      return rows
     },
     declared: async (_tenant: unknown, reading?: unknown) => {
       asked.push('declared')
@@ -114,7 +118,7 @@ describe('the secrets of one asset read that asset alone', () => {
   it('a secret of one search configuration reads that configuration, not every one the tenant holds', async () => {
     const w = settingsWorld()
     expect(await w.ports.custodyOf!(TENANT, SEARCH)).toBeDefined()
-    expect(w.asked).toEqual(['items ["asset"]', 'declaredHolding'])
+    expect(w.asked).toEqual(['rows ["asset"]', 'declaredHolding'])
   })
 
   it('an asset the tenant does not hold is declared as nothing, not as unknown', async () => {
@@ -126,7 +130,29 @@ describe('the secrets of one asset read that asset alone', () => {
   it('a list of every secret reads what the tenant holds, and no holding one by one', async () => {
     const w = settingsWorld([declaredAs(ENDPOINT), declaredAs(SEARCH)])
     expect(await w.ports.custodyOf!(TENANT, undefined)).toBeDefined()
-    expect(w.asked).toEqual(['declared', 'items ["category"]'])
+    expect(w.asked).toEqual(['declared', 'rows ["category"]'])
+  })
+
+  it('a key bound to settings that are not settled cannot be told, and the others are told of as they are', async () => {
+    const other = { category: 'web-search', name: 'Other' }
+    const target = (asset: typeof SEARCH, kind: 'ordinary' | 'unsettled') => ({
+      owner: { kind: 'asset', ...asset },
+      item: 'target',
+      kind,
+      effective: { value: { kind: 'set', value: 'https://search.example/' } },
+    })
+    const w = settingsWorld([declaredAs(SEARCH), declaredAs(other)], undefined, [
+      target(SEARCH, 'unsettled'),
+      target(other, 'ordinary'),
+    ])
+    const custody = await w.ports.custodyOf!(TENANT, undefined)
+    const keyOf = (asset: typeof SEARCH) =>
+      holdingKey({ layer: 'tenant', tenant: TENANT }, declaredAs(asset).ref.holding, 'apiKey')
+    const unreadable = { kind: 'bound', life: 'unreadable', configuredAt: null }
+    expect(custody?.describe(keyOf(SEARCH))).toEqual(unreadable)
+    expect(custody?.bind(keyOf(SEARCH), 'sk' as never, null as never)).toBe('not-written')
+    expect(w.described).toEqual([])
+    expect(custody?.describe(keyOf(other))).toEqual({ kind: 'unbound' })
   })
 
   it('a list of every secret goes through the one reading of its request', async () => {
@@ -141,7 +167,7 @@ describe('the secrets of one asset read that asset alone', () => {
       ...w.ports,
     })
     expect(await items(TENANT, undefined, reading)).not.toBe('unavailable')
-    expect(w.asked).toEqual(['declared', 'items ["category"]', 'declared'])
+    expect(w.asked).toEqual(['declared', 'rows ["category"]', 'declared'])
     expect(w.readings).toEqual([reading, reading, reading])
   })
 })

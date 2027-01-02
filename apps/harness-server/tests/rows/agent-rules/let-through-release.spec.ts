@@ -19,6 +19,8 @@ import {
 
 const ASKS = `letThrough: [{ capabilityId: ${READ.capabilityId}, enforcementKey: ${READ.enforcementKey} }]`
 const MORE = `letThrough: [{ capabilityId: ${READ.capabilityId}, enforcementKey: ${READ.enforcementKey} }, { capabilityId: tool.Files, enforcementKey: tool.change }]`
+const CHANGE = { capabilityId: 'tool.Files', enforcementKey: 'tool.write' } as const
+const OTHER = `letThrough: [{ capabilityId: ${CHANGE.capabilityId}, enforcementKey: ${CHANGE.enforcementKey} }]`
 const EXTENSIONS = { kind: 'asset', category: 'tool', name: 'OmneExtensions' } as const
 const packer = { category: DEFINITION, name: 'packer' }
 const ITEM = letThroughItemOf(READ)
@@ -67,6 +69,49 @@ it(
 
       await setGate(tree, FILES, 'read', 'deny', 'gate-deny')
       expect(await isNotAsked(mine)).toMatch(/a rule or a prohibition does not allow it/u)
+    })
+  },
+)
+
+it(
+  'an agent that publishes itself again to do another thing unasked has nothing open for it: what the person opened was for the first thing',
+  { timeout: 240_000 },
+  async () => {
+    await askingTree(async ({ tree, tenant, agent, session, send }) => {
+      await agent('packer', [ASKS])
+      await setGate(tree, FILES, 'read', 'ask', 'gate-ask')
+      await setGate(tree, FILES, 'write', 'auto', 'gate-write')
+      await tenant.turn(packer, ITEM, true)
+      const at = await session('general-purpose')
+      const text = agentMd('packer', [OTHER], 'Changes files.')
+      const answered = send(
+        at,
+        [files('write', { path: 'packer/AGENT.md', text, mode: 'create', parents: true })],
+        [extensions('publish', { id: 'p-1', ...packer, dir: 'packer', brings: 'leave' })],
+      )
+      await answerCard(
+        tree,
+        await pendingCard(tree, at, 'the publish'),
+        ['--option', 'allow-once'],
+        'reply-publish',
+      )
+      expect(await answered).toContain('done OmneExtensions publish')
+      await setGate(tree, FILES, 'write', 'ask', 'gate-write-ask')
+
+      const owner = { kind: 'asset', ...packer } as const
+      const described = (item: string) => faceOf(tree).describe({ ...tenant.access, owner, item })
+      expect(await described(ITEM)).toEqual({ kind: 'not-visible' })
+      expect(await described(letThroughItemOf(CHANGE))).toMatchObject({
+        item: { kind: 'ordinary', own: { kind: 'unset' }, effective: { value: { value: false } } },
+      })
+      const mine = await session('packer')
+      const acts = [readsA, [files('write', { path: 'b.txt', text: 'b', mode: 'create' })]] as const
+      for (const [step, act] of acts.entries()) {
+        const acted = send(mine, act)
+        const card = await pendingCard(tree, mine, 'the action')
+        await answerCard(tree, card, ['--option', 'allow-once'], `reply-${String(step)}`)
+        await acted
+      }
     })
   },
 )

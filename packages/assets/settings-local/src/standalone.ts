@@ -45,6 +45,7 @@ import {
 export type StandaloneProvisionItem = Readonly<{
   record: StandaloneTargetRecord
   allowUpdate?: boolean
+  versionOfMeaning?: true
 }>
 export type StandaloneProvisionItemOutcome = Readonly<{
   target: SettingsTarget

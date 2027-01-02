@@ -151,6 +151,43 @@ describe('list-settings', () => {
       body: { items: [{ ...view, effective: { kind: 'empty-bound' }, undeclared: true }] },
     })
   })
+
+  it('an item that is not settled is of its own kind with nothing in force, and says why and what there is to do', async () => {
+    const world = createWorld()
+    const editable = { kind: 'no', reason: 'not-a-source' } as const
+    const said = { reason: '换过内容。', now: '清除这一项。' }
+    const ordinary = {
+      ...VIEWS.ordinary,
+      effective: { value: { kind: 'unset' }, source: null },
+      editable,
+    } as const
+    const permission = { ...VIEWS.permission, effective: { kind: 'undeclared' }, editable } as const
+    const unsettled = [ordinary, permission].map(view => ({
+      owner: view.owner,
+      item: view.item,
+      revision: view.revision,
+      declaration: view.declaration,
+      kind: 'unsettled' as const,
+      ...said,
+      shown: view,
+    }))
+    world.answer({
+      list: { kind: 'listed', items: unsettled, next: null, completeness: 'complete' },
+    })
+    expect(wire('list-settings', await call(world, 'list-settings', ALICE))).toMatchObject({
+      body: {
+        items: [
+          { ...ordinary, unsettled: said },
+          {
+            ...permission,
+            effective: { kind: 'empty-bound' },
+            undeclared: true,
+            unsettled: said,
+          },
+        ],
+      },
+    })
+  })
 })
 
 describe('describe-setting', () => {

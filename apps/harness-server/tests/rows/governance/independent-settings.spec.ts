@@ -3,11 +3,11 @@ import { calendarEnvironmentSettings } from '@omne-harness/calendar-local'
 import { sessionIntakeSettings } from '@omne-harness/session-adapters/cordis'
 import { targetSortKey, type SettingDefinitions, type SettingsTarget } from '@omne-harness/settings'
 import {
-  independentDefinitionRef,
   independentTarget,
   independentTargetsOf,
   type IndependentTargetsInput,
 } from '../../../src/rows/governance/independent-settings.ts'
+import { settingsDefinitionRef } from '../../../src/rows/governance/tool-settings-rebase.ts'
 import type { ReleaseSettingsRebaseDecision } from '../../../src/rows/governance/settings-rebase.ts'
 
 const TENANT = 'tenant-a'
@@ -29,7 +29,7 @@ type Stored = Readonly<{
   retired?: boolean
   before?: SettingDefinitions
 }>
-const refOf = (definition: SettingDefinitions) => independentDefinitionRef(definition)
+const refOf = (definition: SettingDefinitions) => settingsDefinitionRef(definition)
 const versionOf = ({ version }: SettingDefinitions) => version
 
 /** The targets of a tenant over a map keyed by definition id, and what was set of each under which definition. */

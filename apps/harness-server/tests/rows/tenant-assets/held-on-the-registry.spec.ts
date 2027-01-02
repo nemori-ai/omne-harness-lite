@@ -145,6 +145,7 @@ describe('what the release brings is on the points of the categories', () => {
             'deep-research',
             'drb',
             'extending-the-app',
+            'office-files',
             'research-check',
             'research-coverage',
             'research-design',

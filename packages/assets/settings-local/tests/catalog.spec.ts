@@ -149,6 +149,60 @@ it('re-adopts an exact new definition explicitly and preserves operation recover
   ).toMatchObject({ kind: 'changes', changes: [{ kind: 'rebase', revision: 2 }] })
 })
 
+it('hands out each target by itself: one whose values are of another definition says so beside the others, in one capture, and a runtime capture of it is refused', async () => {
+  const w = await open()
+  expect(
+    await w.owner.mutate({
+      kind: 'provision',
+      operationId: 'other',
+      expectedRevision: null,
+      record: { ...w.record, target: sibling(w.change.target, 'second') },
+    }),
+  ).toMatchObject({ kind: 'committed' })
+  expect(await w.write(w.principal, w.change)).toMatchObject({ kind: 'committed' })
+  const before = await w.catalog.read(w.principal, w.view)
+  if ('kind' in before) throw new Error(JSON.stringify(before))
+  const next = { ...definition, version: '2', items: [] }
+  expect(
+    await w.owner.mutate({
+      kind: 'provision',
+      operationId: 'next-definition',
+      expectedRevision: 1,
+      record: { ...w.record, definition: next },
+    }),
+  ).toMatchObject({ kind: 'committed' })
+  w.registry.registerContribution(next)
+  const after = await w.catalog.read(w.principal, w.view)
+  if ('kind' in after) throw new Error(JSON.stringify(after))
+  const of = (basis: typeof after, definitionId: string) =>
+    basis.views.find(
+      ({ target }) => target.kind === 'independent' && target.definitionId === definitionId,
+    )
+  expect(after.completeness).toBe('complete')
+  expect(after.views).toHaveLength(2)
+  expect(after.revision).not.toBe(before.revision)
+  expect(of(after, 'second')).toEqual(of(before, 'second'))
+  expect(of(after, 'second')).toBeDefined()
+  const stale = of(after, definition.definitionId)
+  expect(stale).toMatchObject({
+    definition: { version: '2' },
+    unsettled: {
+      reason: 'definition_changed',
+      stored: of(before, definition.definitionId)?.state,
+    },
+  })
+  expect(stale).not.toHaveProperty('state')
+  const runtime = {
+    ...w.view,
+    mode: 'runtime' as const,
+    targets: [w.change.target],
+    selectionRef: w.selectionRef,
+  }
+  expect(await w.catalog.read(w.principal, runtime)).toEqual({
+    kind: 'rejected',
+    reason: 'definition_changed',
+  })
+})
 it('binds pages to the complete captured basis and a finite lifetime', async () => {
   const w = await open()
   expect(

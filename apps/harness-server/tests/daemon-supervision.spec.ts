@@ -179,7 +179,7 @@ describe('the sockets and the stop of the children', () => {
       { role: 'worker', slot: 2 },
       { role: 'worker', slot: 3 },
     ]
-    const ended = await stopAll(children, names, 20)
+    const ended = await stopAll(children, names, () => 20)
     expect(ended).toEqual([
       { role: 'storage', overall: 'settled', report: said },
       { role: 'worker', slot: 1, overall: 'settled', report: said },

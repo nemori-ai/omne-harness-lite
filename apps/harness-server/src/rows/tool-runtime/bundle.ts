@@ -1,5 +1,6 @@
 import { defaultResultPolicy } from '@omne-harness/tool-contract/provider'
 import { TOOL_READ_ARGUMENTS } from '../../entry/tool-read-budget.ts'
+import { argumentsCheckOf } from '../tool-bindings/arguments-check.ts'
 import { releaseCatalogViewOf } from '../tool-bindings/catalog-view.ts'
 import { toolPlacesOf } from './tool-places.ts'
 import type { Context } from '@deepseek-ai/cordis'
@@ -165,6 +166,7 @@ function inputFor(
     commitAttempts: config.configuration.ledgerCommitAttempts,
     schemaProvider: () => holder.schemaProvider,
     places: toolPlacesOf(root),
+    checkArguments: argumentsCheckOf(root),
     standing: () => root.get(sessionActionStandingKey, false),
     connects: connectStandingIn(root),
     warn: text => root.logger('tool-runtime').warn(text),

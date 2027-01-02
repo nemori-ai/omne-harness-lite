@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
-import { onReleaseTree } from '../../support/release-tree.ts'
+import { onReleaseTree, toolResults } from '../../support/release-tree.ts'
 import {
   BATON,
   FIRST,
@@ -52,22 +52,21 @@ function agentScript() {
       tool: 'Sessions',
     })
   }
-  return { after, script }
+  return script
 }
 
 it(
   'the next session finds what was said in an earlier one, by the conversation and the number it is told (C8)',
   { timeout: 480_000 },
   async () => {
-    const { after, script } = agentScript()
+    const script = agentScript()
     await onReleaseTree(options(script), async tree => {
       const session = await tree.startSession(FIRST)
-      expect(outcomesOf(await settled(tree, session, 2))).toEqual(['handed-off', 'completed'])
-      const [first = '', second = '', begins = '', goesOn = '', none = ''] = after
-        .at(-1)!
-        .by('tool')
-        .slice(-5)
-        .map(({ text }) => text)
+      const entries = await settled(tree, session, 2)
+      expect(outcomesOf(entries)).toEqual(['handed-off', 'completed'])
+      // Read where they were written down: the model may have them folded before it has made all five calls.
+      const [first = '', second = '', begins = '', goesOn = '', none = ''] =
+        toolResults(entries).slice(-5)
       expect(itemsOf(first)).toMatchObject([
         {
           session,

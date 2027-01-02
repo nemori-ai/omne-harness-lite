@@ -80,6 +80,7 @@ export function createTenantPicks(ports: TenantPickPorts): TenantPicks {
       item,
     })
     if (read.kind === 'unavailable') return 'unavailable' as const
+    if (read.kind === 'described' && read.item.kind === 'unsettled') return 'unavailable' as const
     return read.kind === 'described' && read.item.kind === 'permission'
       ? { settings, located, view: read.item }
       : undefined
