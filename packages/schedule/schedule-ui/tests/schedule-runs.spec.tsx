@@ -573,3 +573,17 @@ it.each([
   expect(screen.getByText(text)).toBeTruthy()
   expect(screen.queryByText('不知道取消成没成。')).toBeNull()
 })
+
+it('E8b an earlier page whose history changed since says so, and 重试 reads what happened from the start', async () => {
+  const fake = await withRuns([SLOT], 'c2')
+  act(() => inView.enter())
+  const changed = { outcome: 'invalid', body: { code: 'stale_cursor', reason: 'older' } }
+  await answer(await fake.next('list-jobs'), changed)
+  expect(screen.getByRole('alert').textContent).toContain('列表变了，从头看。')
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  const start = await fake.next('list-jobs')
+  expect(start.body).toMatchObject({ cursor: null })
+  await answer(start, { outcome: 'succeeded', body: { items: [SLOT, SKIPPED], next: null } })
+  expect(happened().children).toHaveLength(2)
+  expect(screen.queryByRole('alert')).toBeNull()
+})

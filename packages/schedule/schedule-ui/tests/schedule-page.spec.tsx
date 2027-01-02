@@ -536,3 +536,29 @@ it('L4b the next page of the list in flight is reading at the end; one that cann
   await answer(again, { outcome: 'succeeded', body: { items: [WEEKLY], next: null } })
   expect(row('你建的日程')).toBeTruthy()
 })
+
+const CHANGED = { outcome: 'invalid', body: { code: 'stale_cursor', reason: 'older' } }
+
+it('L4c a next page whose list changed since says so, and 重试 reads the list from the start, not after the old cursor', async () => {
+  const fake = await listed([MONTHLY], 'c1')
+  act(() => inView.enter())
+  await answer(await fake.next('list-schedules'), CHANGED)
+  const alert = screen.getByRole('alert')
+  expect(alert.textContent).toContain('列表变了，从头看。')
+  fireEvent.click(within(alert).getByRole('button', { name: '重试' }))
+  const start = await fake.next('list-schedules')
+  expect(start.body).toMatchObject({ cursor: null })
+  await answer(start, { outcome: 'succeeded', body: { items: [WEEKLY], next: null } })
+  expect(row('你建的日程')).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('L3c a list that kept changing while it was read says that, not that the service is down, with 重试', async () => {
+  const fake = createFakeClient<Client>(OPERATIONS)
+  render(<SchedulePage client={fake.client} tenant={TENANT} />)
+  await answer(await fake.next('list-schedules'), CHANGED)
+  const alert = screen.getByRole('alert')
+  expect(alert.textContent).toContain('内容一直在变，稍后再试。')
+  fireEvent.click(within(alert).getByRole('button', { name: '重试' }))
+  expect((await fake.next('list-schedules')).body).toMatchObject({ cursor: null })
+})

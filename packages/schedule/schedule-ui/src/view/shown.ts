@@ -9,6 +9,7 @@ const UNREADABLE_TONE: Readonly<Record<Unreadable, NoticeTone>> = {
   unavailable: 'caution',
   uncertain: 'unknown',
   'not-sent': 'danger',
+  changed: 'caution',
 }
 
 /** One reading as the shared `ReadBlock` draws it: the domain's refusal in its words, or why nothing could be read. */
@@ -29,4 +30,23 @@ export function shown<T>(
         text: UNREADABLE_TEXT[reading.reason],
       }
   }
+}
+
+/** A page after a cursor, and what its 重试 does: when the list changed since, the cursor is of no use, and the list is read from the start. */
+export function laterPage<T>(
+  reading: Reading<T>,
+  refused: () => string,
+  again: () => void,
+  fromStart: () => void,
+): Readonly<{ read: BlockRead<T>; onRetry: () => void }> {
+  return reading.kind === 'unreadable' && reading.reason === 'changed'
+    ? {
+        read: {
+          kind: 'unreadable',
+          tone: UNREADABLE_TONE.changed,
+          text: '列表变了，从头看。',
+        },
+        onRetry: fromStart,
+      }
+    : { read: shown(reading, refused), onRetry: again }
 }

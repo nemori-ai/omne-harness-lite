@@ -32,7 +32,7 @@ import {
   type Succeeded,
 } from '../model/words.ts'
 import { planText } from '../model/rhythm.ts'
-import { shown } from './shown.ts'
+import { laterPage, shown } from './shown.ts'
 import { ReadOnEnd } from './read-on-end.tsx'
 import { JobDetailView, type JobDetailProps } from './job-detail.tsx'
 import type { JobDetail } from '../model/jobs.ts'
@@ -163,7 +163,6 @@ function Schedules({
   const opened = gone ? undefined : chosen
   const open = opened !== undefined
   const empty = none && !hasFeatures(catalog) && !open
-  const delay = previewDelayMs === undefined ? {} : { previewDelayMs }
   const saved = (detail: ScheduleDetail) => {
     setChosen({
       kind: 'schedule',
@@ -235,6 +234,7 @@ function Schedules({
               <Pages
                 first={value}
                 readPage={readPage}
+                fromStart={reread}
                 picked={picked}
                 onPick={schedule => setChosen({ kind: 'schedule', picked: schedule })}
               />
@@ -255,7 +255,7 @@ function Schedules({
             back={back}
             saved={saved}
             again={again}
-            {...delay}
+            {...(previewDelayMs === undefined ? {} : { previewDelayMs })}
             {...opener}
             {...(titles === undefined ? {} : { titles })}
           />
@@ -450,8 +450,9 @@ type Choice = Readonly<{ picked: Picked | undefined; onPick: (picked: Picked) =>
 function Pages({
   first,
   readPage,
+  fromStart,
   ...choice
-}: Readonly<{ first: Page; readPage: ReadPage }> & Choice): JSX.Element {
+}: Readonly<{ first: Page; readPage: ReadPage; fromStart: () => void }> & Choice): JSX.Element {
   const [cursors, setCursors] = useState<readonly string[]>([])
   const more = (next: string) => setCursors(list => [...list, next])
   return (
@@ -463,6 +464,7 @@ function Pages({
           key={cursor}
           cursor={cursor}
           readPage={readPage}
+          fromStart={fromStart}
           last={at === cursors.length - 1}
           onMore={more}
           {...choice}
@@ -475,19 +477,21 @@ function Pages({
 function LaterPage({
   cursor,
   readPage,
+  fromStart,
   last,
   onMore,
   ...choice
 }: Readonly<{
   cursor: string
   readPage: ReadPage
+  fromStart: () => void
   last: boolean
   onMore: (next: string) => void
 }> &
   Choice): JSX.Element {
   const [page, reread] = useReading<Page>(cursor, signal => readPage(cursor, signal))
   return (
-    <ReadBlock read={shown(page, LIST_REFUSED)} onRetry={reread}>
+    <ReadBlock {...laterPage(page, LIST_REFUSED, reread, fromStart)}>
       {value => (
         <>
           <Rows items={value.items} {...choice} />
