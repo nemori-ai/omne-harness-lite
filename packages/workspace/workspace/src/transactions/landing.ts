@@ -654,6 +654,19 @@ export function sayOfLanding(
   return { kind: 'said' }
 }
 
+export type LetLandCommand = Readonly<{ tenant: string; copy: InstanceId }>
+
+export function letLand(
+  txn: WorkspaceTxn,
+  { tenant, copy }: LetLandCommand,
+): Readonly<{ kind: 'let' | 'no-copy' }> {
+  const record = txn.copy(copy)
+  if (record === null || record.origin.tenant !== tenant) return { kind: 'no-copy' }
+  const { held, ...more } = record.more
+  if (held !== undefined) setCopy(txn, record, { more: { ...more, isLet: true } })
+  return { kind: 'let' }
+}
+
 export type CallAwayCommand = Readonly<{
   tenant: string
   copy: InstanceId

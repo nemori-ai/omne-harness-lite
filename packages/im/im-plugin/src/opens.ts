@@ -38,7 +38,7 @@ export function replyCreation(
   }
 }
 
-/** What the conversation that makes something for a colleague is made with. What is wanted is not what the person said, so it asks wherever a colleague would have to be trusted, whatever the deployment lets others skip. It works in the one workspace of the note, and somebody attends it. */
+/** What the conversation that makes something for a colleague is made with. What is wanted is not what the person said, so it asks wherever a colleague would have to be trusted, whatever the deployment lets others skip. It works in a copy of the one workspace of the note, or in that itself where the person chose so, and somebody attends it. */
 export function jobCreation(
   { mapped, modes }: AgentNow,
   { name, title, place }: Readonly<{ name: string; title: string; place: SessionPlace }>,
@@ -59,12 +59,17 @@ export function jobCreation(
   }
 }
 
+const HELD = '要先交给你看：你放行「把做好的交给同事」之后，才合进来'
+
 const REFUSED = new Set<SessionFailure['kind']>(['invalid', 'denied', 'unsupported'])
 
 /** Opens it as the system component of the IM. Asked again, the same one is there. */
 export function createOpens(
   ctx: Context,
-  host: Pick<ImHost, 'system' | 'agentNow' | 'initialization' | 'settingBasis' | 'defaultAgent'>,
+  host: Pick<
+    ImHost,
+    'system' | 'agentNow' | 'initialization' | 'settingBasis' | 'defaultAgent' | 'copies'
+  >,
 ): OpensTalk {
   const intake = ctx.intercept(sessionKey, { caller: 'intake' })
   const logger = ctx.logger('im')
@@ -95,12 +100,23 @@ export function createOpens(
     const agent = await host.agentNow(ctx, tenant, REPLY_AGENT)
     return agent && replyCreation(agent, at)
   }
-  return async ({ tenant, session, operation, title, shows, what }) => {
+  return async ({ tenant, session, operation, title, shows, what, isApart }) => {
     const service = intake.get(sessionKey, false) as SessionService | undefined
     const principal = host.system(ctx)
     if (service === undefined) return 'unknown'
-    const place = shows === null ? NOWHERE : parsePlace(shows.place)
-    if (place === null) return refused('what is shown there does not say where it is')
+    const shown = shows === null ? NOWHERE : parsePlace(shows.place)
+    if (shown === null) return refused('what is shown there does not say where it is')
+    let place = shown
+    if (isApart && shows !== null) {
+      const { workspace, instance } = shows
+      const of = { tenant, session, operation, name: title, workspace, instance, held: HELD }
+      const laid = await host.copies(ctx).lay(of)
+      if (laid.kind !== 'laid') {
+        logger.warn('no copy is laid to make something for a colleague in: %s', laid.said)
+        return laid.kind === 'barred' ? laid.why : 'unknown'
+      }
+      ;({ place } = laid)
+    }
     const creation = await creationOf(what, tenant, { title, place })
     if (creation === undefined) return 'unknown'
     const request = { principal, tenant, session, operation, creation }

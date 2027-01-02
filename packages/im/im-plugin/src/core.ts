@@ -41,9 +41,10 @@ export const imCore = (
         report: (tenant, why) => logger.warn('no storage of the IM for tenant %s: %s', tenant, why),
       }),
       ports: {
-        talks: createTalks(host.work(ctx, host.system(ctx)), createOpens(ctx, host), at =>
-          host.waitsForRelease(ctx, at),
-        ),
+        talks: createTalks(host.work(ctx, host.system(ctx)), createOpens(ctx, host), {
+          waitsForPerson: at => host.waitsForRelease(ctx, at),
+          letsLand: at => host.copies(ctx).letLand(at),
+        }),
         accounts: {
           ...accounts,
           watch(tenant, changed) {

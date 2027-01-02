@@ -14,8 +14,8 @@ export const viewOf = (record: CopyRecord): CopyView => ({
   changedAtMs: record.changedAtMs,
 })
 
-/** Why it does not land, as its agent said at the end of its last round. */
-export const putOffIn = ({ state, more: { said } }: CopyRecord): string | null =>
-  said?.kind === 'put-off' && (state.kind === 'open' || state.kind === 'rework')
-    ? said.reason
-    : null
+/** Why it does not land: it waits for a person, or as its agent said at the end of its last round. */
+export const putOffIn = ({ state, more: { said, held } }: CopyRecord): string | null => {
+  if (state.kind !== 'open' && state.kind !== 'rework') return null
+  return held ?? (said?.kind === 'put-off' ? said.reason : null)
+}

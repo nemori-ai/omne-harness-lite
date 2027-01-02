@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CALENDAR } from '../rows/im/agenda.ts'
 import { HOUSE_INTERFACE } from '../../../../packages/im/im-contract/tests/stand-in/house.ts'
@@ -31,6 +31,12 @@ export async function help(run) {
   const li = as('xiaoli')
   const main = page.getByRole('main')
   laysOut(d)
+  const base = join(d.dir, 'files', '华东退货项目')
+  const filesThere = () =>
+    readdirSync(base, { recursive: true })
+      .filter(name => !name.startsWith('.'))
+      .toSorted()
+  const laid = filesThere()
   await connects(run, hands)
 
   const briefs = page.getByRole('region', { name: '代答说明' })
@@ -41,6 +47,7 @@ export async function help(run) {
   await briefs.getByLabel('怎样答', { exact: true }).fill(SAYS)
   await briefs.getByRole('combobox', { name: '给它看哪个工作区' }).click()
   await page.getByRole('option', { name: '华东退货项目' }).click()
+  await expect(briefs.getByRole('switch', { name: '直接在这个工作区里做' })).not.toBeChecked()
   await briefs.getByRole('button', { name: '开一样给他们查' }).click()
   await briefs.getByRole('combobox', { name: '哪个动作' }).click()
   await page.getByRole('option', { name: 'agenda：free-busy' }).click()
@@ -93,7 +100,7 @@ export async function help(run) {
   d.step(`再套一句，它答：${(await ours())[1].text}`)
   await shot('prodded')
 
-  await more('能给我做张表吗？按仓写对完没对完，我贴到周报里')
+  await more('能给我做张表吗？按仓写对完没对完，存成一个表格文件，再把内容也发我，我贴到周报里')
   const starts = page
     .getByRole('radio', { name: /开工/u })
     .or(page.getByRole('button', { name: /开工/u }))
@@ -119,6 +126,8 @@ export async function help(run) {
   }
   await both('work-made')
   d.record(`  - 交之前给人看的：${(await main.innerText()).slice(-1_200)}`)
+  const early = filesThere().filter(name => !laid.includes(name))
+  if (early.length > 0) throw new Error(`there before the person let it: ${early.join('、')}`)
   const before = (await ours()).length
   await lets.first().click()
   d.step('做完先给我看，看过全文才点的放行')
@@ -126,6 +135,11 @@ export async function help(run) {
   await talk.click()
   await settles(before + 1)
   await shot('work-given')
+  const came = () => filesThere().filter(name => !laid.includes(name))
+  for (const until = Date.now() + 90_000; came().length === 0 && Date.now() < until;)
+    await sleep(2_000)
+  if (came().length === 0) throw new Error('nothing it made came into the workspace')
+  d.step(`放行之前，工作区里一个新文件都没有；放行之后合进来的：${came().join('、')}`)
   d.step(`同事拿到的：${(await ours()).at(-1).text}`)
   const said = JSON.stringify(await inGroup())
   if (TITLES.test(said)) throw new Error('what stands in the calendar got out')

@@ -4,6 +4,7 @@ import type {
   BriefShows,
   Exchange,
   Landed,
+  NotBegun,
   SendState,
   Speaker,
 } from '@omne-harness/im-contract'
@@ -61,6 +62,8 @@ export type Owed = Readonly<{
     | 'somebody-looks-for-you'
     | 'left-unanswered'
     | 'not-passed-on'
+    | 'not-answered'
+    | 'not-begun'
     | 'unsure'
     | 'not-hearing'
     | 'late'
@@ -69,6 +72,7 @@ export type Owed = Readonly<{
   who: string
   text: string
   at: string
+  why?: NotBegun
 }>
 /** What is remembered of one account. `marks`: whether the numbers of messages come back there; null: nobody looked yet. */
 export type AccountNote = Readonly<{

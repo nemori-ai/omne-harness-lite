@@ -40,7 +40,8 @@ export function createTelling(
 
   /** Words a conversation was given are kept no more: where nobody answered them, the person reads them as the platform has them now. */
   async function whole(tenant: string, owed: Owed): Promise<Owed> {
-    if (owed.kind !== 'left-unanswered' || owed.text !== '' || owed.exchange === null) return owed
+    const isOfWords = owed.kind === 'left-unanswered' || owed.kind === 'not-answered'
+    if (!isOfWords || owed.text !== '' || owed.exchange === null) return owed
     const said = await saidThere(tenant, owed.exchange).catch(() => [])
     if (said.length === 0) return { ...owed, text: ELSEWHERE }
     return {

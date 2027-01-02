@@ -229,6 +229,7 @@ export interface WorkspaceCopies<P> {
       line: LineOfWork
       name: string
       roots: readonly RootOfWork[]
+      held?: string
     }>,
     told?: Readonly<{ building?: (now: CopyBuilding) => void; signal?: AbortSignal }>,
   ): Promise<CopiesBuilt>
@@ -250,13 +251,14 @@ export interface WorkspaceCopies<P> {
     signal: AbortSignal,
   ): Promise<TakenEarly>
 
-  /** The line says that it is done: what it changed in each of its copies is to land. Asked again by the same `pass`, it goes on. */
+  /** The line says that it is done: what it changed in each of its copies is to land. Asked again by the same `pass`, it goes on. Of what was built `held`, which says why, nothing lands before a person let it, and they are asked no more about writing it. */
   finish(access: Access<P>, line: LineOfWork, asked: FinishAsked): Promise<LineFinishing>
   say(
     access: Access<P>,
     line: LineOfWork,
     saying: LandingSaying,
   ): Promise<'said' | 'no-copy' | 'unavailable'>
+  letLand(access: Access<P>, line: LineOfWork): Promise<'let' | 'no-copy' | 'unavailable'>
   checked(
     access: Access<P>,
     line: LineOfWork,

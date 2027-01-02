@@ -7,7 +7,7 @@ import type {
   PeopleAnswer,
   PeopleFind,
 } from './provider.ts'
-import type { Quoted } from './job.ts'
+import type { JobPlace, Quoted } from './job.ts'
 import type { FieldProblem, Plain, PlainJson, Service } from './look.ts'
 import type { NotClear } from './sending.ts'
 import type { Barred } from './step.ts'
@@ -70,7 +70,12 @@ export type Given = Readonly<{
   text: string
   files: readonly string[]
 }>
-export type GivePreview = Readonly<{ to: string; outside: boolean; wanted: string }>
+export type GivePreview = Readonly<{
+  to: string
+  outside: boolean
+  wanted: string
+  lands: boolean
+}>
 
 export type AccountStanding = Readonly<{
   state: 'linking' | 'linked' | 'away' | 'fault' | 'collides'
@@ -119,7 +124,7 @@ export interface ImExchanges {
   ): Promise<ImOutcome<Preview>>
   look(tenant: string, asked: Asked): Promise<ImOutcome<LookedUp>>
   previewLook(tenant: string, asked: Asked): Promise<ImOutcome<LookPreview>>
-  hasPlace(tenant: string, session: string): Promise<ImOutcome<boolean>>
+  placeOf(tenant: string, session: string): Promise<ImOutcome<JobPlace>>
   /** Starts it in a conversation of its own, once for one call. `starting`: it is not there yet, and is tried again. */
   start(tenant: string, asked: JobAsked): Promise<ImOutcome<'started' | 'starting'>>
   give(tenant: string, given: Given): Promise<ImOutcome<GivePreview>>

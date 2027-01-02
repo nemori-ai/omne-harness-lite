@@ -101,7 +101,7 @@ const service = object({
   },
 })
 
-/** How whoever looks for the assistant in one group, or one colleague in private, is answered. `workspace`, `instance`: the one place the assistant may look things up for them; null: none. Whether it may answer by itself is a permission, and stands in the settings under `target`. */
+/** How whoever looks for the assistant in one group, or one colleague in private, is answered. `workspace`, `instance`: the one place the assistant may look things up for them; null: none. `madeThere`: what they want made is made right in it, and not in a copy. Whether it may answer by itself is a permission, and stands in the settings under `target`. */
 const briefing = {
   account: { rule: text },
   kind: { rule: literal('group', 'private') },
@@ -110,6 +110,7 @@ const briefing = {
   says: { rule: words },
   workspace: { rule: nullable(text) },
   instance: { rule: nullable(text) },
+  madeThere: { rule: flag, optional: true, since: 5 },
 } as const
 const brief = object({
   id: { rule: text },

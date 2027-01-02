@@ -4,6 +4,7 @@ import type { TenantManagement } from '@omne-harness/assets'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Bindings, Cards } from '@omne-harness/im-cards'
 import type { Services } from '@omne-harness/im'
+import type { NotBegun } from '@omne-harness/im-contract'
 import type { HeldAccounts, ImLocalOptions, Timers } from '@omne-harness/im-local'
 import type { NotificationSending, SourceName } from '@omne-harness/notification-contract'
 import type {
@@ -32,6 +33,24 @@ export type ImEvent = Readonly<{
   named: readonly []
 }>
 type Create = Parameters<SessionManagement<unknown>['create']>[0]
+export type OwnCopies = Readonly<{
+  lay(
+    asked: Readonly<{
+      tenant: TenantId
+      session: string
+      operation: string
+      name: string
+      workspace: string
+      instance: string
+      held: string
+    }>,
+  ): Promise<
+    | Readonly<{ kind: 'laid'; place: SessionPlace }>
+    | Readonly<{ kind: 'barred'; why: NotBegun; said: string }>
+    | Readonly<{ kind: 'unknown'; said: string }>
+  >
+  letLand(at: Readonly<{ tenant: TenantId; session: string }>): Promise<'let' | 'unknown'>
+}>
 export type AgentNow = Readonly<{
   mapped: Pick<SessionCreation, 'execution' | 'entryContract' | 'initialModelSelection'> &
     Readonly<{ candidate: SessionCreation['definition']['candidate'] }>
@@ -77,6 +96,7 @@ export type ImHost = Readonly<{
   ): Promise<
     Readonly<{ kind: 'read'; value: SessionPlace }> | Readonly<{ kind: 'refused' | 'unavailable' }>
   >
+  copies(ctx: Context): OwnCopies
   accounts(ctx: Context): HeldAccounts
   /** The assets of a tenant as somebody who acts for it sees them. One that nothing was ever written for holds nothing. */
   assets(ctx: Context): Pick<TenantManagement<unknown>, 'describe'> | undefined

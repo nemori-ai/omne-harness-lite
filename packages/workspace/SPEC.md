@@ -219,6 +219,8 @@ Workspace 包组回答一个问题：加在一份物理资源上的这层逻辑�
 - 任何一次合入都能单独退回，只拿走它带来的；退回之后还能再要回来。几个租户共用一个工作区时，谁看得见什么、谁能退，见[退回](docs/specs/isolated-copies.md#退回)。
 - 丢弃的副本在保留期内找得回来。
 
+- 建的时候写明扣着的，人点头之前不合，见[扣着的副本](docs/specs/isolated-copies.md#扣着的副本)。
+
 全部规则见[隔离副本](docs/specs/isolated-copies.md)。
 
 ### 作为 DRB 的资源
